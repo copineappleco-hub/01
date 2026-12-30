@@ -315,3 +315,6 @@ header>span.title{text-align:center}
 .tools button{color:#414955}
 .tools button svg{color:var(--accent)}
 .pickBody p{line-height:1.68}
+
+/* Leave vertical reading and pinch zoom to the browser. */
+.thread>.scroll,.thread .scroll,.drawer{touch-action:pan-y pinch-zoom}

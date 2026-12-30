@@ -257,7 +257,7 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt,
   anchor.current=null
  },[mode])
  function swipe(e){
-  const p=gesture.current,q=e.changedTouches[0];gesture.current=null
+  const p=gesture.current,q=p?.last??e.changedTouches[0];gesture.current=null
   if(!p||!q||sheet!=null||window.getSelection()?.toString())return
   const dx=q.clientX-p.clientX
   if(dx>54&&dx>Math.abs(q.clientY-p.clientY)*1.65)open('menu')
@@ -338,7 +338,7 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt,
  const c={mode,set,m,first,brief,phase,draft,setDraft,history,editing,tab,open,keyboard,focus,view,active,doc,stop,send,openSource,changeTab,choose,edit,cancel,undo,copy,busy,paused,resume,study,round,done,restoreScroll,log,offered,chooseTopic,canChoose,trial,nextTopic,hasChat:k=>sessions.current.has(k)&&sessions.current.get(k)?.phase!=='start'}
  const found=!['start','finding'].includes(phase),showRule=['ready','changing'].includes(phase)
  return <cx.Provider value={c}>
- <div className={'chatCanvas'+(sheet==='menu'?' shifted':'')} onTouchStart={e=>{const a=e.touches[0];gesture.current=e.touches.length===1&&a.clientX>18&&a.clientX<100&&!e.target.closest('textarea,input,.rail,button')?a:null}} onTouchEnd={swipe} onTouchCancel={()=>{gesture.current=null}}>
+ <div className={'chatCanvas'+(sheet==='menu'?' shifted':'')} onTouchStart={e=>{const a=e.touches[0];gesture.current=e.touches.length===1&&a.clientX>18&&a.clientX<100&&!e.target.closest('textarea,input,.rail,button')?{clientX:a.clientX,clientY:a.clientY}:null}} onTouchMove={e=>{if(e.touches.length!==1)gesture.current=null;else if(gesture.current)gesture.current.last=e.touches[0]}} onTouchEnd={swipe} onTouchCancel={()=>{gesture.current=null}}>
  <header><IconButton label="菜单" onClick={()=>open('menu')}><Menu size={22}/></IconButton>
  {phase==='start'&&canChoose?<span className="title">{study?(trial?'双轮预览':'双轮体验'):'新对话'}</span>:<button className="title" aria-label={'查看汇报要求，'+m.name} onClick={()=>open('task')}>{m.name}<ChevronDown size={14}/></button>}
  <IconButton label="新对话" onClick={()=>{if(phase==='start'&&draft===m.initial){view.current?.scrollTo(0,0);document.querySelector('.typing')?.focus();return}open('restart')}}><SquarePen size={20}/></IconButton></header>

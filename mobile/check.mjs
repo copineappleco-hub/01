@@ -125,7 +125,14 @@ const widths=Promise.all([402,320,430,375,360,390].map(async width=>{
  assert.equal(await page.getByRole('button',{name:'新对话',exact:true}).count(),1)
  if(width===402){
    const session=await page.context().newCDPSession(page)
-   for(const [type,x] of [['touchStart',40],['touchMove',160],['touchEnd',0]])await session.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:70}]:[]})
+   const origin=await page.locator('.start').boundingBox()
+   const y=Math.ceil(origin.y+25)
+   await page.evaluate(()=>{for(const kind of ['touchstart','touchmove','touchend','touchcancel'])document.addEventListener(kind,e=>console.log('Gesture',kind,e.target.tagName,e.changedTouches[0]?.clientX),{passive:true})})
+   page.on('console',m=>{if(m.text().startsWith('Gesture'))console.log(m.text())})
+   for(const [type,x] of [['touchStart',40],['touchMove',63],['touchMove',98],['touchMove',151],['touchMove',179],['touchEnd',0]]){
+    await session.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y}]:[]})
+    await page.waitForTimeout(38)
+   }
    await page.locator('.drawer').waitFor()
    await page.waitForTimeout(320)
    assert((await page.locator('.chatCanvas').boundingBox()).x>220)
