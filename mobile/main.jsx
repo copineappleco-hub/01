@@ -4,7 +4,7 @@ import {AssistantRuntimeProvider,useExternalStoreRuntime,ThreadPrimitive,Message
 import {Menu,SquarePen,Bookmark,ChevronRight,ChevronDown,Check,Plus,X,Files,Clipboard,ChevronLeft,PencilLine,Undo2,Copy,FileText,Ellipsis,SlidersHorizontal,Download,RotateCcw,Maximize,Images,ArrowDown,Speech,CheckCircle2} from 'lucide-react'
 import {Sources,SourcesContent,SourcesTrigger,Source} from './Sources'
 import {MobileComposer} from './MobileComposer'
-import {materials,survey,schedules,choices,output,task,score,classify} from './logic'
+import {materials,survey,schedules,choices,output,classify} from './logic'
 import {Thumb,Gallery} from './Gallery'
 import {Questions} from './Survey'
 import {rule,metrics} from './logic'
@@ -13,7 +13,7 @@ function useChat(){return useContext(cx)}
 function IconButton({label,children,onClick}){return <button className="icon" onClick={onClick} aria-label={label}>{children}</button>}
 
 function Starter(){
- const {m,set,openSource}=useChat()
+ const {m,set}=useChat()
  return <section className="start"><div className="intro">
  <div className="fan" aria-hidden="true">{[0,2,1].map(i=><Thumb set={set} id={i} key={i}/>)}</div>
  <h1>{m.title}</h1><p>{m.about}</p>
@@ -55,7 +55,7 @@ function Work(){
  return <>
  {ask?<Clarify/>:<div className="tools">
  <button onClick={edit}><PencilLine size={16}/>{defer?'继续选择':'修改要求'}</button>
- {!!history.length&&<button onClick={undo}><Undo2 size={16}/>撤销</button>}
+ {!!last?.stack?.length&&<button onClick={undo}><Undo2 size={16}/>撤销</button>}
  <button onClick={copy}><Copy size={15}/>复制大纲</button></div>}
  {active===1&&<div className="segments compare" role="group" aria-label="对比大纲">{['修改前','修改后'].map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>changeTab(i)}>{t}</button>)}</div>}
  {active===1&&tab===0&&<small className="oldNote">正在对照最初的四页，当前版本没有改变。</small>}
@@ -79,6 +79,7 @@ const msgComponents={UserMessage:Human,AssistantMessage:Assistant}
 const convert=m=>({id:m.id,role:m.role,content:[{type:'text',text:m.text}]})
 function feedback(mode,set,h){
  const d=output(set,h.active),m=materials[set]
+ if(h.code===8&&h.active===null)return '已撤销。现在显示的是最初的四页，要用哪些作品还可以再选。'
  if(h.code===2)return '好，先不改。我把每页怎么讲、能借鉴什么都写在下面了，等你想好了再换。'
  if(h.code===4)return '《'+d.name+'》的资料里只有入围通知和效果图。它可能展出过，但光看这份材料还不能确定。备选的《'+d.alt+'》有展览现场记录。'
  if(h.code===5)return '开场可以直接问大家：“'+m.title+'” 停一拍，让大家先猜一猜。'+m.lead+' 最后留十秒说说你最想尝试的做法。'
@@ -171,7 +172,7 @@ function ScreenHelp(){
 function Chat({mode,set,study,round,exit,swap,complete}){
  const m=materials[set]
  const [phase,step]=useState('start'),[draft,setDraft]=useState(m.initial),[history,update]=useState([]),[editing,editFlag]=useState(false),[tab,setTab]=useState(1),[sheet,openSheet]=useState(null),[keyboard,focus]=useState(false),[paused,pause]=useState(false),[toast,notice]=useToast(),[first,saveFirst]=useState(m.initial),[brief,saveBrief]=useState(m.prompt)
- const view=useRef(null),events=useRef([]),start=useRef(0),begun=useRef(Date.now()),pending=useRef(null),finishAt=useRef(0)
+ const parentSheet=useRef(null),view=useRef(null),events=useRef([]),start=useRef(0),begun=useRef(Date.now()),pending=useRef(null),finishAt=useRef(0)
  const log=(type,value)=>{if(study)events.current.push({ms:Date.now()-begun.current,type,value})}
  const open=s=>{if(s==='gallery'||s==='task'||s==='sources')log('view',s);openSheet(s)}
  const last=history.at(-1),active=last?.active??null,doc=output(set,active),busy=['finding','outlining','changing'].includes(phase)
@@ -189,18 +190,24 @@ function Chat({mode,set,study,round,exit,swap,complete}){
   },phase==='outlining'?1050:phase==='finding'?720:560)
   return ()=>clearTimeout(t)
  },[phase,paused])
- function openSource(i){log('open-source',i);open(i)}
+ function openSource(i){parentSheet.current=sheet;log('open-source',i);open(i)}
  function changeTab(i){log('view-version',i?'current':'initial');setTab(i)}
  function choose(i,text,queued=false){
   if(i==null||(!queued&&phase!=='ready'))return
   const fresh=i>1?active:i
-  update(h=>[...h,{code:i,active:fresh,prev:active,text:text||choices[i]}])
+  const stack=last?.stack||[]
+  update(h=>[...h,{code:i,active:fresh,prev:active,text:text||choices[i],stack:i<3?[...stack,active]:stack}])
   log(i>2?'followup':i===2?'defer':'choose',{code:i,via:text?'typed':'button',changed:i<2&&active!==null&&active!==i})
   editFlag(false);setTab(1);pause(false);step('changing')
  }
  function edit(){editFlag(true);log('edit')}
  function cancel(){editFlag(false);log('cancel')}
- function undo(){update(h=>h.slice(0,-1));setTab(1);editFlag(false);log('undo',last?.prev??null)}
+ function undo(){
+  if(!last?.stack?.length)return
+  const previous=last.stack.at(-1)
+  update(h=>[...h,{code:8,text:'撤销上一步',prev:active,active:previous,stack:last.stack.slice(0,-1)}])
+  setTab(1);editFlag(false);log('undo',previous);step('changing')
+ }
  function send(raw){
   const text=String(raw||'').trim()
   if(!text)return
@@ -242,7 +249,7 @@ function Chat({mode,set,study,round,exit,swap,complete}){
  <button className="title" onClick={()=>open('task')}>{phase==='start'?'新对话':m.name}<ChevronDown size={14}/></button>
  {phase==='ready'&&!editing?<button className="finish" onClick={()=>{finishAt.current=Date.now();log('finish-open');open('finish')}}>完成</button>:study?<IconButton label="退出本次体验" onClick={()=>open('exit')}><X size={20}/></IconButton>:<IconButton label="新对话" onClick={()=>open('restart')}><SquarePen size={20}/></IconButton>}</header>
  <Thread/>
- {sheet!==null&&<Sheet key={String(sheet)} name={name} close={()=>open(null)}>
+ {sheet!==null&&<Sheet key={String(sheet)} name={name} close={()=>open(typeof sheet==='number'?parentSheet.current:null)}>
  {sheet==='menu'&&<>
  <button className="menuRow" onClick={()=>open('task')}><Bookmark size={18}/>查看任务</button>
  <button className="menuRow" onClick={()=>open('gallery')}><Images size={18}/>灵感集</button>
@@ -262,8 +269,8 @@ function Chat({mode,set,study,round,exit,swap,complete}){
  {sheet==='full'&&<ScreenHelp/>}
  {sheet==='task'&&<><p>{m.about}</p><p className="detail">{rule}</p><p className="fine">先发消息找灵感，再发下一条消息做大纲。确认好后点右上角「完成」。</p></>}
  {sheet==='gallery'&&<Gallery set={set} open={openSource}/>}
- {sheet==='sources'&&<><p className="fine">初选的四件作品和一件备选。点开可以查看每件作品的资料。</p>{m.data.map(([t,f],i)=><button className="srcLine" key={i} onClick={()=>openSource(i)}><Thumb set={set} id={i}/><span>{t}{i===4?' · 备选':''}<small>{f}</small></span><ChevronRight size={16}/></button>)}</>}
- {typeof sheet==='number'&&<><small>{m.data[sheet][1]}</small><p className="detail">{m.data[sheet][2]}</p><button className="ghost" onClick={()=>open('sources')}>查看全部资料</button></>}
+ {sheet==='sources'&&<Sources defaultOpen><SourcesTrigger count={5}>初选 4 件 · 备选 1 件<ChevronDown className="rotate" size={16}/></SourcesTrigger><SourcesContent>{m.data.map(([t,f],i)=><Source key={i} onClick={()=>openSource(i)}><Thumb set={set} id={i}/><span>{t}{i===4?' · 备选':''}<small>{f}</small></span><ChevronRight size={16}/></Source>)}</SourcesContent></Sources>}
+ {typeof sheet==='number'&&<><small>{m.data[sheet][1]}</small><p className="detail">{m.data[sheet][2]}</p><button className="ghost" onClick={()=>open('sources')}>查看全部资料</button>{parentSheet.current==='gallery'&&<button className="textButton full" onClick={()=>open('gallery')}>回到灵感集</button>}</>}
  {sheet==='prompt'&&<><p>这个原型只支持找互动装置和整理大纲。可以继续编辑，或把预设消息放回输入框。</p><button className="dark full" onClick={()=>{setDraft(phase==='start'?m.initial:m.prompt);open(null)}}>使用预设消息</button></>}
  {sheet==='help'&&<><p>这句话我没听懂。可以选择下面的说法，也可以关掉这里继续编辑。</p>{[...choices,'为什么这样选？','开场怎么讲？'].map(s=><button className="menuRow" key={s} onClick={()=>{setDraft(s);open(null)}}>{s}</button>)}</>}
  {sheet==='finish'&&<><p>{tab===0?'你正在看修改前的大纲。最终记录以修改后的版本为准。':active===null?'你还没选作品要求。可以回去继续，也可以保留现在的状态。':study?'确认后将保留这次结果，不再修改。':'这是自由体验，没有问卷。你可以切换反馈方式，对照同一份大纲。'}</p>

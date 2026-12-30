@@ -41,7 +41,7 @@ for(const width of [402,320,430,375]){
  const field=page.locator('textarea').first()
  await field.evaluate(el=>window.initialField=el)
  const persistent=async()=>assert(await field.evaluate(el=>{const b=el.getBoundingClientRect();return el===window.initialField&&b.bottom<=window.innerHeight+1&&b.top>=0}))
- await persistent();await click('查看原资料');await page.locator('.srcLine').first().click();await click('关闭')
+ await persistent();await click('查看原资料');await page.locator('.srcLine').first().click();await click('关闭');await click('关闭')
  await click('发送');await click('停止');await click('继续生成')
  await page.locator('.ideas').waitFor()
  await click('灵感集 · 24');assert.equal(await page.locator('.gallery .srcLine').count(),24);await click('关闭')
