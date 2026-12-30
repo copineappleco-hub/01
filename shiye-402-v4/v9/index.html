@@ -1,0 +1,1079 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="拾页"><meta name="theme-color" content="#ffffff"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'"><title>拾页</title></head><body><div id="shiyu"></div><script>(function shiyuApp(root,data,cases,styles,layout,glyphs,symbols,config){
+'use strict';
+root.innerHTML='<style>'+styles[0]+(config.standalone?styles[1]:'')+'</style>'+layout;
+function offline(ios){
+ const kit={...glyphs}
+ for(const n of Object.keys(symbols)){
+   if(kit[n]) continue
+   try{
+    let lib=window.lucide||lucide,box=el('div'),i=el('i');i.setAttribute('data-lucide',n);box.appendChild(i);root.appendChild(box);lib.createIcons({root:box});const svg=box.querySelector('svg');if(svg)kit[n]=svg.outerHTML;box.remove()
+   }catch{}
+ }
+ const payload=JSON.stringify([data,cases,styles,layout,kit,symbols,{standalone:true,initial:s.v,kind:s.t,theme:{...ui}}]).replace(/</g,'\\u003c')
+ const body='('+shiyuApp.toString()+')(document.getElementById("shiyu"),...'+payload+')'
+ const html='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="拾页"><meta name="theme-color" content="#ffffff"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data: blob:; connect-src \'none\'; object-src \'none\'; base-uri \'none\'"><title>拾页</title></head><body><div id="shiyu"></div><'+'script>'+body+'<'+'/script></body></html>'
+ return html
+}
+function zipDownload(){
+  const bytes=a=>Uint8Array.from(unescape(encodeURIComponent(a)),c=>c.charCodeAt(0))
+  const data=bytes(offline(false)),name=bytes('index.html'),len=data.length
+  const le=n=>[n&255,n>>>8&255],four=n=>[...le(n),...le(n>>>16)]
+  let crc=-1;for(let v of data){crc^=v;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}crc=~crc
+  const fields=[20,0,0,8,0,0,0,0,...le(0x5c9e),...four(crc),...four(len),...four(len),...le(name.length),0,0]
+  const fh=[80,75,3,4,...fields,...name],table=[80,75,1,2,20,0,...fields,...Array(14).fill(0),...name]
+  const end=[80,75,5,6,0,0,0,0,1,0,1,0,...four(table.length),...four(fh.length+len),0,0]
+  const out=new Uint8Array(fh.length+len+table.length+end.length)
+  out.set(fh);out.set(data,fh.length);out.set(table,fh.length+len);out.set(end,fh.length+len+table.length)
+  download('Shiye-402-web.zip',out,'application/zip')
+}
+
+ const $=(sel,b=root)=>b.querySelector(sel), $$=(sel,b=root)=>Array.from(b.querySelectorAll(sel)), el=(a)=>document.createElement(a)
+ const V=9,keys='shiyu.c'+V,read=(k,d)=>{try{return JSON.parse(sessionStorage.getItem(keys+k))??d}catch{return d}},write=(k,v)=>{try{sessionStorage.setItem(keys+k,JSON.stringify(v));return true}catch{return false}}
+ const ui=read('settings',config.theme||{size:16.5,icons:1.95,opacity:61,space:19,bold:560,speed:1}),saved=read('saved',[])
+ let query;try{query=new URLSearchParams(location.search)}catch{}
+ const invited=query?.get('study')==='1'||location.hash==='#study'
+ const studyStyle={size:16.5,icons:1.95,opacity:61,space:19,bold:560,speed:1}
+ if(invited)Object.assign(ui,studyStyle)
+ const tryEdit=query?.get('turn')==='edit'||['#tryA','#tryB','#editYA','#editYB'].includes(location.hash)
+ const demo=query?.get('wall')==='1'||/^#wall/.test(location.hash)||tryEdit||['exampleA','exampleB'].includes((location.hash||'').slice(1))||(query?.get('example')==='1')
+ const start=(v='A',t=0)=>({v,t,past:[],extra:'',after:[],seenAt:null,accepted:false,attempt:1,seen:{},probe:null,qpage:0,queued:false,cid:'',hideSurvey:false,example:false,stage:0,step:0,count:0,mode:'',custom:false,ready:false,paused:false,vote:{},turns:[],expanded:{},q:{},recording:false,rid:'',events:[],mixed:false,seq:0,committed:false})
+ let s=start((query?.get('v')==='B'||['#B','#editYB','#YB'].includes(location.hash)||location.hash==='#tryB'||location.hash==='#exampleB')?'B':config.initial||'A',(query?.get('task')==='Y'||/^#((edit)?Y[AB]|(wall|compare)Y)$/.test(location.hash))?1:config.kind||0)
+ let res=read('run',null);if(invited&&res?.recording&&Array.isArray(res.past))s=res
+ let drawerMode='',lastFocus=null,lastTips=0,historyFail=false;let timer=0,toastTimer=0,source='',layer='',qstep=s.qpage||0,pending=0,editMsg='',initOK=false
+
+ const c=()=>cases[s.t],short=i=>data[i][1]
+ const hasExtra=()=>s.turns.some(t=>t.kind==='polish')
+ const finalLabel=()=>s.seq?s.noticed?'两轮完成 · 查看记录':'最后，回想一下':'开始第二轮'
+ const nextAction=()=>s.seq?'review':'second'
+ const finalTurn=()=>s.turns.slice().reverse().find(t=>t.kind==='revise'&&t.done)
+ const finalStep=()=>s.recording?(s.committed?nextAction():s.seen.revise?'review':'openfinal'):(s.accepted||hasExtra()?'new':s.seen.revise?'extra':'openfinal')
+ const head=$('.bar'),feed=$('.feed'),dock=$('.dock'),pane=$('.scroll'),veil=$('.veil'),toast=$('.toast')
+ const esc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+ const ic=n=>'<span class="ico" aria-hidden="true">'+(glyphs[n]||'<i data-lucide="'+n+'" data-char="'+(symbols[n]||'·')+'"></i>')+'</span>'
+ const btn=(a,label,cl='',ico='',attr='')=>'<button class="'+cl+'" data-do="'+a+'" '+attr+'>'+(ico?ic(ico):'')+label+'</button>'
+ const hit=(a,icon,label,cls='hit',attr='')=>btn(a,'',cls,icon,'aria-label="'+label+'" title="'+label+'" '+attr)
+ const row=(act,name,icon,note='')=>btn(act,`<span>${name}</span>${note?`<small>${note}</small>`:''}${ic('chevron-right')}`,'r',icon)
+
+ const spin=label=>`<div class="loading" role="status"><i></i>${label}</div>`
+ const sel=(on)=>'<span class="marker '+(on?'fill':'')+'"></span>'
+const mount=(box=root)=>{for(const node of $$('img[data-photo]',box)){if(!node.getAttribute('src'))node.src=sampleArt(+node.dataset.photo)}if(typeof lucide!=='undefined'){try{lucide.createIcons({root:box})}catch{}}
+
+ }
+
+ function notice(t){
+  const inner=layer&&$('.sheet .statusnote',veil),box=inner||toast
+  clearTimeout(toastTimer);toast.hidden=true;box.hidden=false;box.textContent=t
+  toastTimer=setTimeout(()=>{box.hidden=true},2400)
+ }
+ function style(){
+   for(let [k,v] of Object.entries({s:ui.size+'px',w:ui.icons,icon:`rgba(29,35,46,${ui.opacity/100})`,soft:`rgba(0,0,0,${Math.max(.55,ui.opacity/100)})`,g:ui.space+'px',weight:ui.bold}))root.style.setProperty('--'+k,v)
+   if(dock)autoSize()
+   write('settings',ui)
+ }
+ function log(event,info=''){
+   if(s.recording&&s.committed){
+    if(s.extra||event.startsWith('extra_')){
+      s.after.push({ms:Date.now()-s.at,event,info,stage:s.stage})
+      let row=saved.find(d=>d.participant===s.rid&&d.round===s.seq+1)
+      if(row){row.optional={choice:s.extra||'none',events:s.after.slice(),opened:!!s.seen.polish};write('saved',saved)}
+      write('run',s)
+    }
+    return
+   }
+   if(s.recording){
+    s.events.push({ms:Date.now()-s.at,event,info,stage:s.stage})
+    if(!write('run',s)&&!s.warned){s.warned=true;notice('当前窗口只暂存记录，关闭前请导出')}
+   }
+ }
+
+
+
+
+ const qtext='还想先看什么？'
+ const siteName=i=>data[i][4]
+ function refIds(){return c().pick}
+ function trail(t){
+   const shown=refIds(t)
+   let sites=[...new Set(shown.map(siteName))]
+   const n=t.done?sites.length:Math.min(sites.length,Math.max(1,t.step))
+   const key='src'+t.id,open=s.expanded[key]
+   const visible=sites.slice(0,n)
+   const caption=(!t.done&&!t.interrupted?'整理资料 · ':'参考资料 · ')+(open?`${n} 个网站`:visible.slice(-2).join('、')+(n>2?' 等 '+n+' 个网站':''))
+
+
+ const lines=shown.filter(i=>visible.includes(siteName(i))).map(id=>`<a class="site" data-origin="${id}" href="${esc(data[id][3])}" rel="noopener noreferrer" target="_blank"><span>${siteName(id)} · ${short(id)}</span>${ic('external-link')}</a>`).join('')
+ return `<div class="trail">${btn('trail:'+t.id,ic('link-2')+`<span>${caption}</span>`+ic(open?'chevron-up':'chevron-down'),'sources','',`aria-expanded="${!!open}"`)}${open?`<div class="sourceslist">${lines}</div>`:''}</div>`
+ }
+
+const last=()=>s.turns[s.turns.length-1],busy=()=>!!last()&&!last().done
+function barFor(n){
+   return '<div class="tool">'+hit('copy:'+n,'copy','复制回答')+[['up','thumbs-up','有帮助'],['downvote','thumbs-down','没有帮助']].map(([a,b,l])=>hit(a+':'+n,b,l,'hit',`aria-pressed="${s.vote[n]===a}"`)).join('')+(n===s.turns.length-1&&!s.committed?hit('retry:'+n,'refresh-cw','重试'):'')+'</div>'
+ }
+
+
+const asks={many:'想看看能画出什么样的壁纸。',focus:'这两个例子里有什么好用的做法？',later:'我先看看，你接着想怎么做吧。'}
+const extraText={night:'我想试试夜色版。把画布换成深蓝底，线条调亮一点，玩法和位置都别动。',clock:'能不能加一个预览按钮？点一下就能看看放在手机上的样子。预览里的东西别存进图片。'}
+const describe=m=>({many:'我做了两个小样，你可以点开看大图。',focus:'我会各借用一个做法。',other:'可以。点一下就会画好一组线条，拖动还能自己控制方向。',later:'好，我先把手机上能玩的部分整理一下。'})[m]
+function wallInfo(t){
+ const {title,name,group,en,thing}=c()
+ return {title,name,group,en,thing,y:!!s.t,revised:t.kind!=='draft',extra:t.kind==='polish'?s.extra:''}
+}
+function kindLabel(t){return t.kind==='draft'?'初稿':t.kind==='polish'?'第二次修改':'修改稿'}
+function docName(t){return c().title+' · '+kindLabel(t)}
+function pureDoc(t){
+ const o=wallInfo(t)
+ return [docName(t),o.group,...(o.revised?c().plan.map(([k,v])=>v):['打开先显示示例。可以清空和保存。']),o.extra==='clock'?'可以预览壁纸效果。':o.extra==='night'?'深蓝底配亮色线条。':''].filter(Boolean).join('\n')
+}
+function attachment(t){
+ return btn('file:'+t.id,`<span class="docicon">${ic('smartphone')}</span><span class="doclabel"><b>${docName(t)}</b><small>点开试玩 · 可以保存壁纸</small></span>`+ic('chevron-right'),'doclink')
+}
+function showFile(i){
+ let t=s.turns[i];if(!t?.done||!['draft','revise','polish'].includes(t.kind))return
+ if(t.kind==='revise')closeCheck('open')
+ s.seen[t.kind]=true;log('file_open',t.kind)
+ paint()
+ const o=wallInfo(t)
+ modal('wall',docName(t),`<style>${wallStyles().replaceAll(".wall9","#shiyu .wall9")}</style><div class="wallscroll">${wallMarkup(o)}</div><div class="wfoot">${btn('wallfile:'+i,'存网页','dl9','download','aria-label="保存独立网页"')}${btn(t.kind==='revise'&&s.recording&&!s.committed?'review':'close',t.kind==='draft'?'回到对话，继续修改':t.kind==='revise'&&s.recording&&!s.committed?'去评价这次修改':'回到对话','major')}</div>`)
+ if(!wallMemory.has(t))wallMemory.set(t,{})
+ wallMount($('.wall9',veil),o,(e,info)=>log('wall_'+e,[t.kind,info]),wallDraw,wallMemory.get(t))
+}
+function htmlFor(t){
+ const o=wallInfo(t)
+ return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>'+docName(t)+'</title><style>body{background:white;margin:0;box-sizing:border-box;min-height:100dvh;display:grid;place-items:center;padding:max(14px,env(safe-area-inset-top)) 18px max(14px,env(safe-area-inset-bottom))}'+wallStyles()+'</style></head><body>'+wallMarkup(o)+'<'+'script>('+wallMount.toString()+')(document.querySelector(".wall9"),'+JSON.stringify(o).replace(/</g,'\\u003c')+',function(){},'+wallDraw.toString()+')<'+'/script></body></html>'
+}
+function saveWall(i){
+ let t=s.turns[i];if(!t?.done||!['draft','revise','polish'].includes(t.kind))return
+ return download(docName(t)+'.html',htmlFor(t),'text/html;charset=utf-8')
+}
+const picCache={}
+function sampleArt(i){
+ if(picCache[i])return picCache[i]
+ let cv=el('canvas');cv.width=402;cv.height=874
+ wallDraw(cv,{y:i>=2,revised:false,extra:i%2?'night':''},[],true)
+ return picCache[i]=cv.toDataURL('image/jpeg',.9)
+}
+function work(id,example=false){
+ return `<div class="work">${btn('src:'+id,`<span class="visual"><img data-photo="${id}" alt="" decoding="async"></span><span class="workcopy"><b>${example?(id%2?'夜色版':'浅色版'):short(id)}</b><span>${esc(example?(id%2?'深底配亮色线条':'浅底配蓝绿色线条'):data[id][2])}</span></span>`+ic('chevron-right'),'workline','','aria-label="查看'+short(id)+'的参考信息"')}</div>`
+}
+function reviewDoc(i){
+ const [en,label,des,url]=data[i]
+ modal('source','设计参考',`<div class="artinfo"><h3>${label}</h3><span class="small">${en} · ${siteName(i)}</span><figure class="previewimg"><img alt="本工具生成的壁纸效果示意" data-photo="${i}"><figcaption>本工具绘制的效果示意，原作请看下方链接。</figcaption></figure><p>${esc(des)}</p></div><div class="sourceactions"><a class="capsule solid" target="_blank" rel="noopener noreferrer" href="${esc(url)}" data-origin="${i}">${ic('external-link')}查看原作</a>${btn('copyurl:'+i,'复制链接','capsule outline','copy')}</div>`)
+}
+function displayPlan(units,v){
+ const intro='<p class="planintro">我会这样改</p>'
+ const lines=units.map(([key,txt])=>txt.replace(key,'<strong>'+key+'</strong>'))
+ return intro+(v==='A'?'<p class="plan9 prose9">'+lines.join('')+'</p>':'<ul class="plan9 steps9">'+lines.map(l=>'<li>'+l+'</li>').join('')+'</ul>')
+}
+function acknowledgement(t){
+ if(t.kind==='first')return '<p class="prose ack">先看这两种效果。小图是我画的示意，点开能看原作链接。</p>'
+ if(t.kind==='follow')return `<p class="prose ack">${describe(t.mode)}</p>`
+ if(t.kind==='draft')return `<p class="prose ack">我来做个可以直接画的页面。先给你放一张示例，想自己画就点「清空」。</p>`
+ if(t.kind==='polish')return '<p class="prose ack">'+(s.extra==='night'?'好，我会换成深蓝底，把线条调亮。其他地方不动。':'好，我会加上预览按钮，点一下就能看到'+(s.t?'桌面图标':'锁屏时间')+'。保存时只留壁纸。')+'</p>'
+ return displayPlan(c().plan,s.v)
+}
+function planItem(){return [s.t?'助手准备提供几档疏密？':'助手准备给时间留出多少空间？',c().options,c().answer]}
+function wallDraw(cv,o,strokes,demo,loose=false,quick=false,only=false){
+ const p=cv.getContext('2d'),k=cv.width/402,night=o.extra==='night',water=o.y
+ p.save();p.scale(k,k)
+ function grad(x,y,x1,y1,colors){
+   const g=p.createLinearGradient(x,y,x1,y1);colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col));return g
+ }
+ function glow(x,y,r,col){
+   let g=p.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00');p.fillStyle=g;p.fillRect(x-r,y-r,2*r,2*r)
+ }
+ if(!only){
+ p.fillStyle=grad(0,0,270,874,night?['#0b1938','#234675','#0d304d']:['#eff5fb','#cce6f1','#8dcfd2','#3985a1']);p.fillRect(0,0,402,874)
+ glow(378,265,396,night?'#3c69b980':'#fff3c7d0');glow(-35,590,400,night?'#0e969070':'#b4f5dcaf')
+ glow(360,835,320,night?'#121637ac':'#3b63bb80')
+ }
+ if(!water&&o.revised){p.beginPath();p.rect(0,218.5,402,655.5);p.clip()}
+ p.lineCap='round';p.lineJoin='round'
+ if(demo){
+   const path=(ys,j)=>Array.from({length:121},(_,n)=>{let a=n/120;return [-65+a*535,ys+140*Math.sin(4.8*a+j)+87*Math.cos(5.7*a+.5)+a*86]})
+   strokes=water?[[[74,265],[255,425],[166,582],[366,735]]]:[path(385,1.2),path(455,1.55),path(520,1.92)]
+ }
+ function silk(pts,ix){
+   if(pts.length<3){
+     let [x,y]=pts[0];pts=Array.from({length:65},(_,i)=>[x+(i-32)*5.6,y+78*Math.sin(i*.088-2.75)])
+   }
+   const N=quick?12:36
+   let tint=grad(0,162,377,802,night?['#ffefbe','#6bf7ed','#d8e7ff','#83b1ff']:['#fff7c9','#eafeff','#1982bf','#2e539e'])
+   for(let j=-N;j<=N;j++){
+    let f=j/N
+    p.beginPath()
+    let lx,ly
+    pts.forEach(([x,y],i)=>{
+      let t=i/(pts.length-1),a=pts[Math.max(0,i-2)],b=pts[Math.min(pts.length-1,i+2)]
+      let vx=b[0]-a[0],vy=b[1]-a[1],l=Math.hypot(vx,vy)||1
+      let w=Math.sin(t*Math.PI)**.7*(50*Math.cos(t*5+ix*.35)+22*Math.sin(10*t+f))
+      let dx=x-vy/l*w*f,dy=y+vx/l*w*f
+      if(!i)p.moveTo(dx,dy);else p.quadraticCurveTo(lx,ly,(lx+dx)/2,(ly+dy)/2)
+      lx=dx;ly=dy
+    })
+    p.lineTo(lx,ly);p.lineWidth=j===0?2.3:quick?2.5:.95
+    p.strokeStyle=j%6===0?'#ffffff':tint;p.globalAlpha=j===0 ? .94 : (quick ? .36 : .29)*(1-.45*Math.abs(f));p.stroke()
+   }
+   p.globalAlpha=1
+ }
+ function ring(x,y,R){
+   p.save();p.translate(x,y);p.scale(1,.76)
+   const wash=p.createRadialGradient(0,0,1,0,0,R)
+   wash.addColorStop(0,'#ffffff50');wash.addColorStop(.57,'#ffffff03');wash.addColorStop(.94,night?'#94eff830':'#3286ae1f');wash.addColorStop(1,'#f5fffc47')
+   p.fillStyle=wash;p.beginPath();p.arc(0,0,R,0,Math.PI*2);p.fill()
+   for(let j=0;j<(loose?3:6);j++){
+     let r=R*(1-j/(loose?3.9:7.4))
+     p.beginPath();p.arc(0,0,r,0,Math.PI*2)
+     p.strokeStyle=grad(-r*.7,-r*.7,r*.7,r*.7,night?['#f3ffffed','#a1f6fb42','#60aee6b0','#f9fffc']:['#ffffff','#ffffff65','#1262a251','#f5ffffec'])
+     p.lineWidth=j===0?2.8:1.45;p.stroke()
+     p.beginPath();p.arc(0,1,r+2,.25,2.5);p.lineWidth=1.2;p.strokeStyle=night?'#4fa1f88e':'#237aaa51';p.stroke()
+   }
+   glow(-3,-2,12,'#faffffee');p.restore()
+ }
+ strokes.forEach((pts,i)=>{
+  if(!pts?.length)return
+  if(water){
+    let len=0,prev=pts[0],n=0
+    for(let j=0;j<pts.length;j++){
+       let [x,y]=pts[j];len+=Math.hypot(x-prev[0],y-prev[1]);prev=pts[j]
+       if(j===0||len>=(loose?128:69)){
+         ring(x,y,(demo?108:75)+Math.cos((n+i)*2.3)*22);len=0;n++
+       }
+       if(n>=22)break
+    }
+  }else silk(pts,i)
+ })
+ p.restore()
+}
+function wallStyles(){return ".wall9{font:400 15px/1.5 -apple-system,BlinkMacSystemFont,\"PingFang SC\",\"Microsoft YaHei\",sans-serif;--navy:#214964;--hint:#596a7a;width:100%;max-width:402px;box-sizing:border-box;margin:auto;position:relative;color:var(--navy);text-align:center;container-type:inline-size}\n.wall9 *{box-sizing:border-box}.wall9 [hidden]{display:none!important}\n.wall9 .playarea{display:flex;gap:14px;justify-content:center;align-items:center;margin:auto}\n.wall9 .paper9{isolation:isolate;position:relative;overflow:hidden;border-radius:19px;box-shadow:0 3px 15px #0a3b5512;width:min(68%,26vh);width:min(69%,26dvh);min-width:130px;flex-shrink:1}\n.wall9 canvas{width:100%;height:auto;display:block;touch-action:none;cursor:crosshair;outline-offset:-4px;user-select:none;-webkit-user-select:none}\n.wall9 .side9{display:grid;gap:8px;width:72px;flex-shrink:0}\n.wall9 .side9 button.chip9,.wall9 .wexport button.chip9,.wall9 button.wsave{font:500 14px/1.45 -apple-system,\"PingFang SC\",sans-serif;display:inline-flex;justify-content:center;align-items:center;gap:4px;white-space:nowrap;border:1px solid #e2e5ea;background:#fff;min-height:44px;border-radius:28px;padding:0 10px;cursor:pointer;touch-action:manipulation;color:#273741}\n.wall9 .side9 button[aria-pressed=true]{background:#eaf3ff;color:#145fbf;border-color:#b5d3fa;font-weight:600}\n.wall9 .side9 button[disabled],.wall9 button.wsave[disabled]{opacity:.45}\n.wall9 .whint{padding:12px 1px 10px;color:var(--hint);font-size:13px;line-height:1.55}\n.wall9 button.wsave{background:#22252b;border:0;color:white;width:100%;font-size:15px;min-height:47px}\n.wall9 .look9{position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#fff}\n.wall9 .demotime{position:absolute;top:9%;font-weight:590;letter-spacing:-.04em;font-size:38px;font-size:13cqw;text-shadow:0 1px 9px #2d4f7440;line-height:1}\n.wall9 .demoicons{position:absolute;bottom:3%;display:flex;width:90%;padding:5%;gap:6%;border-radius:18px;background:#fff5}.wall9 .demoicons b{flex:1;aspect-ratio:1;border-radius:27%;background:#f4f7fc}.wall9 .demoicons b:nth-child(even){background:#294a69}\n.wall9.showpic :is(.playarea,.wsave,.whint){display:none!important}.wall9 .wexport img{width:min(70%,24vh);height:auto;border-radius:12px;display:block;margin:12px auto;user-select:auto;-webkit-touch-callout:default}.wall9 .wexport p{color:var(--hint);font-size:14px}\n.wall9 .wexport a[download]{color:#1768ce;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;margin-right:20px}\n@media(max-height:620px){.wall9 .paper9{width:22vh}.wall9 .side9{gap:5px}.wall9 .whint{font-size:12px;padding-block:6px}}"}
+
+ function wallMarkup(o){
+   const tag=(v,n)=>`<button class="chip9" data-w="${v}">${n}</button>`
+   const mod=o.y?tag('sparse','疏')+tag('dense','密'):tag('sample','看示例')+tag('undo','撤销')
+   return `<div class="wall9"><div class="playarea"><div class="paper9"><canvas width="603" height="1311" role="button" tabindex="0" aria-label="在这里画壁纸，也可以点一下"></canvas><div class="look9" hidden>${o.y?'<span class="demoicons"><b></b><b></b><b></b><b></b></span>':'<span class="demotime">09:41</span>'}</div></div><div class="side9">${o.revised?mod:''}${tag('clear','清空')}${o.extra==='clock'?tag('look','预览'):''}</div></div><div class="whint" role="status"></div><button class="wsave" data-w="save">保存壁纸</button><div class="wexport" hidden><p>长按图片保存，或点下方下载。</p><img alt="生成的壁纸"><a download="${o.title}.png">下载 PNG</a>${tag('back','继续画')}</div></div>`
+ }
+ function wallMount(box,o,report,draw,cache={}){
+   const $=q=>box.querySelector(q),find=a=>$('[data-w="'+a+'"]'),cv=$('canvas'),hint=$('.whint'),out=$('.wexport')
+   const mix=o.revised&&!o.y,density=o.revised&&o.y
+   let demo=cache.demo??!mix,loose=cache.loose??density,marks=cache.marks||[],held=null,pid=null,raf=0,left=0,looking=false
+   function info(){
+     hint.textContent=mix?(demo?'这是示例，点「回画布」接着画。':'顶上留给时间，在下方点一下或划一笔。'):density?'试着换一下疏密，刚画的路线会保留。':o.group
+   }
+   function refresh(){
+     Object.assign(cache,{marks,demo,loose})
+     draw(cv,o,marks,demo,loose)
+     info()
+     if(mix){
+       find('sample').textContent=demo?'回画布':'看示例'
+       find('sample').setAttribute('aria-pressed',String(demo))
+       find('undo').disabled=!marks.length||demo
+     }
+     if(density){
+       find('sparse').setAttribute('aria-pressed',String(loose))
+       find('dense').setAttribute('aria-pressed',String(!loose))
+     }
+     find('save').disabled=!demo&&!marks.length
+     find('clear').disabled=(!demo&&!marks.length)||(mix&&demo)
+   }
+   function pt(ev){
+     const b=cv.getBoundingClientRect()
+     return [Math.max(0,Math.min(402,(ev.clientX-b.left)*402/b.width)),Math.max(mix?226:0,Math.min(874,(ev.clientY-b.top)*874/b.height))]
+   }
+   let temp=document.createElement('canvas');temp.width=cv.width;temp.height=cv.height
+   function down(ev){
+      if(pid!==null||ev.button>0)return
+      const b=cv.getBoundingClientRect()
+      if(mix&&ev.clientY<b.top+b.height*.25){hint.textContent='上面留给锁屏时间了，试着往下划。';return}
+      pid=ev.pointerId
+      try{cv.setPointerCapture(pid)}catch{}
+      held=[pt(ev)]
+      draw(temp,o,marks,false,loose)
+      feedback()
+   }
+   function feedback(){
+     raf=0;if(!held)return
+     cv.getContext('2d').drawImage(temp,0,0)
+     draw(cv,o,[held],false,loose,true,true)
+   }
+   function move(ev){
+     if(!held||ev.pointerId!==pid)return
+     let a=pt(ev),prev=held[held.length-1],d=Math.hypot(a[0]-prev[0],a[1]-prev[1])
+     if(d<4)return
+     let n=Math.ceil(d/10)
+     for(let k=1;k<=n;k++)held.push([prev[0]+(a[0]-prev[0])*k/n,prev[1]+(a[1]-prev[1])*k/n])
+     if(held.length>540)held=held.filter((_,k)=>k%2===0)
+     if(!raf)raf=requestAnimationFrame(feedback)
+   }
+   function end(ev){
+     if(!held||ev.pointerId!==pid)return
+     move(ev);marks.push(held);report('draw',held.length<3?'tap':'drag')
+     demo=false;held=null;pid=null;refresh()
+   }
+   cv.addEventListener('pointerdown',down);cv.addEventListener('pointermove',move);cv.addEventListener('pointerup',end)
+   cv.addEventListener('pointercancel',()=>{held=null;pid=null;refresh()})
+   cv.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();let b=cv.getBoundingClientRect(),a={clientX:b.left+b.width*.5,clientY:b.top+b.height*(.4+marks.length%4*.1),pointerId:-1};down(a);end(a)}})
+   function exportPic(){
+     try{
+       let x=document.createElement('canvas');x.width=1206;x.height=2622
+       draw(x,o,marks,demo,loose)
+       const uri=x.toDataURL('image/png')
+       if(!uri.startsWith('data:image/png'))throw Error()
+       $('img').src=uri;$('a').href=uri;x.width=1;x.height=1
+       box.classList.add('showpic');out.hidden=false;out.scrollIntoView?.({block:'nearest'})
+     }catch{hint.textContent='这个窗口暂时无法保存图片，请在独立网页中打开。'}
+   }
+   function click(a){
+     if(held)return
+     report('action',a)
+     if(a==='save')return exportPic()
+     if(a==='back'){out.hidden=true;box.classList.remove('showpic');return}
+     if(a==='look'){
+       looking=!looking;$('.look9').hidden=!looking
+       find('look').setAttribute('aria-pressed',String(looking))
+       find('look').textContent=looking?'隐藏':'预览';return
+     }
+     if(a==='clear'){marks=[];demo=false}
+     if(a==='sample')demo=!demo
+     if(a==='undo'&&!demo)marks.pop()
+     if(a==='sparse'||a==='dense')loose=a==='sparse'
+     refresh()
+   }
+   for(const b of box.querySelectorAll('[data-w]'))b.addEventListener('click',()=>click(b.dataset.w))
+   $('a').addEventListener('click',()=>report('download','png'))
+   refresh()
+ }
+
+const wallMemory=new WeakMap()
+ function checkLine(){
+   const p=s.probe,[q,opts]=planItem(),locked=p.closed!=null||p.pick!=null
+   const hint=p.pick!=null?'已选':p.closed!=null?'已跳过':'可不选'
+   return `<div class="micro" role="group" aria-label="核对刚才的修改计划，可跳过"><div class="microlabel"><span>${q}</span><small>${hint}</small></div><div class="microchoices">${opts.map((w,i)=>btn('verify:'+i,w,'tinyopt','','aria-pressed="'+(p.pick===i)+'"'+(locked?' disabled':''))).join('')}</div></div>`
+ }
+ const sinceStart=()=>Date.now()-(s.at||0)
+ function logView(){
+   let p=s.probe
+   if(!s.recording||!p||p.closed!=null||layer||document.hidden||s.committed||!roots[p.turn])return
+   let frame=pane.getBoundingClientRect()
+   for(let [name,key] of [['ack','planVisible'],['micro','optionsVisible']]){
+     if(p[key]!=null)continue
+     const block=parts[p.turn]?.get(name),node=block&&name==='micro'?$('.microchoices',block):block,r=node?.getBoundingClientRect()
+     if(r&&r.height>0&&Math.min(frame.bottom,r.bottom)-Math.max(frame.top,r.top)>=r.height*.5){
+        p[key]=sinceStart();log('in_view',name)
+     }
+   }
+ }
+ function closeCheck(why){
+   const p=s.probe
+   if(!p||p.closed!=null)return
+   logView();p.closed=sinceStart();p.closedBy=why
+   log('plan_check_closed',why)
+   const b=parts[p.turn]?.get('micro')
+   if(b){b._html=checkLine();b.innerHTML=b._html}
+   if(!s.recording)saveFree()
+ }
+ function chooseCheck(n){
+   const p=s.probe
+   if(!p||p.closed!=null||p.pick!=null||s.committed||p.turn!==last()?.id||last()?.step<2||![0,1,2].includes(n)||layer)return
+   logView();p.picked=sinceStart();p.pick=n
+   p.when=last().done?'ready_unopened':'generating'
+   log('plan_check_choice',[n,p.when]);paint()
+ }
+ function outcome(){
+   const p=s.probe
+   if(!p)return null
+   let [question,choices,answer]=planItem()
+   if(!s.committed)return {...p,question,choices}
+   return {...p,question,choices,expected:answer,correct:p.pick==null||p.pick===2?null:p.pick===answer,
+     response:p.pick==null?'skipped':p.pick===2?'unsure':p.pick===answer?'correct':'incorrect',
+     priorExposure:!!s.past?.some(z=>z.t===s.t&&z.turns.some(u=>u.kind==='revise'&&u.step>0))}
+ }
+ function options(){
+const list=[['many','看看壁纸小样'],['focus','这两个例子能借鉴什么？']]
+  const item=([k,name])=>btn('mode:'+k,`<span>${name}</span>${ic('corner-down-left')}`,'choicebtn')
+  const extra=`<div class="customline"><div class="otherlabel"><span>我有其他想法</span></div><div class="fillbox"><button type="button" class="fillfield" data-do="mode:other" aria-expanded="false" aria-label="点击填入示例">点击填入…</button><div class="inlinetools" hidden>${btn('cancelmore','清空','plain')}${hit('sendmore','arrow-up','发送补充要求','circle dark')}</div></div></div>`
+  return `<div class="choices">${list.map(item).join('')}${extra}${s.mode==='later'?'':item(['later','稍后再说'])}</div>`
+ }
+ function syncOther(){
+   const box=$('.ask .fillbox',feed)
+   if(!box||!s.stage)return
+   const action=$('.fillfield',box),tools=$('.inlinetools',box)
+   if(!action||!tools||box._open===s.custom)return
+   const first=box._open==null,prior=box.getBoundingClientRect().height
+   box._open=s.custom
+   box.classList.toggle('hastext',s.custom)
+   action.setAttribute('aria-expanded',String(s.custom))
+   action.setAttribute('aria-label',s.custom?c().more:'点击填入示例')
+   action.textContent=s.custom?c().more:'点击填入…'
+   tools.hidden=!s.custom
+   if(!first)resizeSoft(box,prior)
+ }
+
+ function timing(t){
+  return {first:[960,1600,1240,1800,1680],follow:[960,1300,1300,1280],draft:[1080,1500,1350,1400],revise:[1000,3750,1800,1600,1500],polish:[1000,2150,1450,1250]}[t.kind]
+ }
+ function stream(t){
+  const list=[],put=(k,x)=>list.push([k,x])
+  const {id:k,kind:a,mode:m,step,done}=t
+  const current=k===s.turns.length-1,first=a==='first'
+  const promptBox=()=>`<section class="ask"><h3>${qtext}</h3><p>点一项补充，或等我整理好。</p>${options()}</section>`
+  put('you',`<div class="me">${t.reply?`<div class="quoted">${ic('corner-down-right')}<span>${qtext}</span></div>`:''}${esc(t.text)}</div>`)
+  if(step>=1)put('ack',acknowledgement(t))
+  if(first||a==='follow'){
+    if(first){
+     if(step>=2){put('sources',trail(t));put('first2',`<div class="samplelist">${c().pick.map(i=>work(i)).join('')}</div>`)}
+     if(step>=3&&current)put('ask',promptBox())
+    }else if(step>=2){
+     if(m==='many')put('more',`<div class="samplelist">${c().pick.map(i=>work(i,true)).join('')}</div>`)
+     if(m==='focus')put('learn',`<div class="learnings">${c().pick.map(i=>`<p><b>${short(i)}</b>${data[i][5]}</p>`).join('')}</div>`)
+     if(m==='other'||m==='later')put('idea',`<p class="prose">不用先调画笔和颜色，直接在竖屏画布上试就好。</p>`)
+    }
+    if(done)put('result',`<section class="recap"><h3>手机上可以怎么玩？</h3><p>${c().note}</p></section>`)
+  }else if(a==='draft'){
+    if(step>=2)put('story',`<p class="prose">点一下或划一笔都可以。画好点「保存壁纸」，就能拿到一张竖图。</p>`)
+    if(done)put('attachment',attachment(t))
+  }else{
+    if(a==='revise'&&step>=2&&s.probe?.turn===k)put('micro',checkLine())
+    if(done){
+      put('attachment',attachment(t))
+      if(current&&a==='revise'&&s.seen.revise&&!s.accepted&&(!s.recording||(s.committed&&s.seq&&s.noticed)))put('refine',btn('extra','再改一次','addstep','square-pen')+btn('accept','就用这版','addstep'))
+    }
+  }
+  if(done)put('tools',barFor(k))
+  if(!done&&!t.interrupted){
+    const msg={first:['正在读你的要求…','正在整理参考…','正在查看参考效果…','正在整理手机上的玩法…','正在整理建议…'],follow:['正在看你的补充…','正在整理参考…','正在梳理玩法…','正在整理建议…'],draft:['正在读你的要求…','正在安排页面…','正在制作画布…','正在检查保存功能…'],revise:['正在读修改意见…','正在调整页面…','正在更新画布…','正在检查按钮…','正在生成修改稿…'],polish:['正在读你的补充…','正在调整画面…','正在检查保存功能…','正在生成新版…']}
+    put('waiting',s.paused?btn('resume','继续生成','plain','play'):spin(msg[a][step]||'正在整理…'))
+  }
+  return list
+ }
+
+ function welcome(){
+  if(s.recording)return `<section class="welcome"><h1>来做一张${c().title}</h1><p>第 ${s.seq+1} 轮，共 2 轮。点箭头发消息。改稿时，留意助手准备改什么、保留什么。</p><div class="roundlist">${[s.seq?1-s.t:s.t,s.seq?s.t:1-s.t].map((n,j)=>{
+    const done=j<s.seq,info=cases[n],inside=`<span class="cnt">${done?ic('check'):'0'+(j+1)}</span><span class="tc"><b>${info.title}</b><small>${info.full}</small></span><span class="state">${done?'回看':j===s.seq?'当前':'下一轮'}</span>`
+    return done?btn('past:'+s.past.findIndex(z=>z.complete),inside,'assigned'):`<div class="assigned ${s.seq===j?'current':''}">${inside}</div>`
+   }).join('')}</div></section>`
+  return `<section class="welcome"><h1>想做哪种壁纸？</h1><p>点箭头发送预设消息，打开做好的小工具试试。</p><div class="tasks">${cases.map((o,i)=>btn('start:'+i,`<span class="topicico">${ic(i?'layers':'images')}</span><span class="tc"><b>${o.title}</b><small>${o.full}</small></span><span class="pick">${ic('check')}</span>`,'taskitem','','aria-pressed="'+(s.t===i)+'"')).join('')}</div></section>`
+ }
+function prompt(){
+ if(!s.stage)return c().initial
+ if(s.stage===2)return c().brief
+ if(s.stage===4&&(!s.recording||s.seen.draft))return c().change
+ return ''
+}
+
+ function footer(){
+  const running=busy(),txt=prompt(),canSend=!!txt&&!s.custom&&(!running||s.ready),longMsg=canSend&&s.stage===4
+  const jump=hit('down','chevron-down','回到最新消息','circle jump','hidden')
+ const hint=s.custom?'在上方发送补充内容':s.stage===6?(s.recording?(s.committed?finalLabel():s.seen.revise?'评价第一次修改 · 3 题':'打开修改稿试玩'):s.accepted||hasExtra()?'开始新对话':s.seen.revise?'还想再改一次？':'打开修改稿试玩'):s.stage===5?'正在修改…':s.stage===3?'正在制作初稿…':s.stage===4?'先打开初稿试一下':'补充想法…'
+  const ctrl=running?(s.paused?hit('resume','play','继续生成','circle dark'):btn('pause','<span data-stop></span>','circle dark','','aria-label="暂停生成"')):''
+  const helper=canSend?(s.ready?'点箭头发送':longMsg?'展开修改意见':'按空格填入，或直接发送'):s.custom?'回到补充内容':s.stage===6?'':s.stage===1&&s.step>=3?'去选方向':''
+  const field=canSend?`<textarea rows="1" id="syText" class="realtext${longMsg?' longtext':''}" aria-label="预设消息" inputmode="text" enterkeyhint="send" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="${esc(txt)}">${s.ready?esc(txt):''}</textarea>`:`<button data-do="${s.stage===6?finalStep():s.stage===4?'file:'+last().id:'fill'}" class="prompt">${hint}</button>`
+  const cap=canSend?hit('send','arrow-up','发送预设要求','circle dark'):''
+  const complete=s.stage===6||s.recording&&s.stage===4&&!s.seen.draft
+  const arrow=complete?hit(s.stage===6?finalStep():'file:'+last().id,'arrow-right',hint,'circle dark'):''
+  return `<section class="compose"><div class="writebox">${field}</div><div class="actions">${hit('extras','plus',s.recording?'查看任务':'选择任务','circle')}${helper?btn(s.stage===1&&!s.custom?'toask':'fill',helper,'help'):'<span class="help"></span>'}${jump}${ctrl}${cap}${arrow}</div></section>`
+ }
+
+
+ function close(){
+   layer='';veil.hidden=true;veil.innerHTML='';toast.hidden=true;surveyBar()
+   for(let e of [head,pane,dock,$('.surveybar')])e.inert=false
+   if(s.probe)logView()
+ }
+ function modal(type,title,body,prev='close',keep=false){
+   const pos=keep?($('.sheet',veil)?.scrollTop||0):0
+   veil.hidden=false;layer=type;veil.dataset.type=type;toast.hidden=true
+   for(let e of [head,pane,dock,$('.surveybar')])e.inert=true
+   veil.innerHTML=`<button class="outside" data-do="close" aria-label="关闭"></button><div class="sheet ${keep?'':'rise'}" role="dialog" aria-label="${title}" aria-modal="true"><div class="grip"></div><div class="stitle"><strong>${title}</strong>${hit(prev,prev==='close'?'x':'chevron-left',prev==='close'?'关闭':'返回')}</div>${body}<div class="statusnote" role="status" hidden></div></div>`
+   mount(veil);$('.sheet',veil).scrollTop=pos
+ }
+ const segment=(items,active,a)=>'<div class="seg">'+items.map(([k,n])=>btn(a+':'+k,n,k===active?'on':'')).join('')+'</div>'
+
+ const archiveKey='shiye-402/free-only/v9'
+ function readHistory(){
+  try{const v=JSON.parse(localStorage.getItem(archiveKey)||'[]');if(Array.isArray(v))return v.filter(x=>x&&/^\d{8,24}$/.test(x.cid)&&[0,1].includes(x.t)&&['A','B'].includes(x.v)&&Array.isArray(x.turns)&&x.turns.length>0&&x.turns.every((t,i)=>t&&t.id===i&&['first','follow','draft','revise','polish'].includes(t.kind)&&['','many','focus','other','later'].includes(t.mode)&&typeof t.text==='string'&&Number.isInteger(t.step)&&t.step>=0&&t.step<=8)).slice(0,24)}catch{}
+  return []
+ }
+ let chats=readHistory(),serial=0
+ function writeChats(){
+   try{localStorage.setItem(archiveKey,JSON.stringify(chats));historyFail=false}catch{historyFail=true}
+ }
+ function saveFree(){
+   if(!s.stage||s.recording||s.example||!s.turns.length)return
+   if(!s.cid)s.cid=String(Date.now())+String(++serial)
+   const {cid,v,t,slot,stage,mode,step,count,turns,paused,queued}=s
+   const entry={extra:s.extra,accepted:s.accepted,seen:{...s.seen},cid,v,t,slot,stage,mode,step,count,probe:s.probe,turns:turns.map(({id,kind,text,mode,reply,step,done,already,interrupted})=>({id,kind,text,mode,reply,step,done,already,interrupted})),paused,queued,at:Date.now(),y:Math.round(pane.scrollTop),expanded:{...s.expanded}}
+   chats=chats.filter(x=>x.cid!==cid)
+   chats.unshift(entry);chats=chats.slice(0,24);writeChats()
+ }
+ function restore(id){
+  if(s.recording)return
+  const old=chats.find(x=>x.cid===id);if(!old)return
+  if(id===s.cid)return close()
+  saveFree();clearTimeout(timer);close()
+  let {cid,v,t,slot,stage,mode,step,count,turns,paused,queued,expanded}=old
+  s={...start(v,t),extra:old.extra||'',accepted:old.accepted||false,seen:{...old.seen},probe:old.probe||null,cid,slot,stage,mode,step,count,turns:turns.map(t=>({...t})),paused,queued,expanded:{...expanded}}
+  qstep=0;paint('top');pane.scrollTop=old.y||0;showJump();schedule()
+ }
+ function previous(){
+   if(s.recording)return studyHistory()
+   saveFree()
+   const names={many:'壁纸小样',other:'补充要求',focus:'参考做法',later:'先看看', '':'找灵感'}
+   const fmt=x=>{let d=new Date(x);return (d.getMonth()+1)+'月'+d.getDate()+'日 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+   let body=btn('new','新对话','newchat','square-pen')+`<p class="small">${historyFail?'浏览器未开放本地存储，记录只保留到关闭。':'本机最多保留 24 段自由对话，不保存问卷。'}</p>`
+   body+=chats.length?chats.map(x=>`<div class="thread ${s.cid===x.cid?'current':''}">${btn('restore:'+x.cid,`<span><b>${cases[x.t].title}</b><small>${x.v} · ${x.stage===6?'已改稿':x.stage===4?'初稿':names[x.mode]||'找灵感'} · ${fmt(x.at)}</small></span>`,'threadopen','message-square')}${hit('forget:'+x.cid,'trash-2','删除这段对话')}</div>`).join(''):'<p class="emptytext">发出第一条消息后，可以在这里接着聊。</p>'
+   modal('history','历史对话',body)
+ }
+
+function surveyBar(){ $('.surveybar').hidden=true }
+
+
+
+ function studyHistory(){
+   let prev=s.past.map((x,i)=>btn('past:'+i,`<span><b>${cases[x.t].title}</b><small>第 ${x.seq+1} 轮 · ${x.complete?'已完成':'重开前'} · 只读</small></span>`,'threadopen','message-square')).reverse().join('')
+   let active=btn('close',`<span><b>${c().title}</b><small>第 ${s.seq+1} 轮 · ${s.committed?'已完成':'当前对话'}</small></span>`,'threadopen current','message-square')
+   modal('history','本次对话',btn('new',s.committed?(s.seq?'回到自由体验':'开始第二轮'):'新对话','newchat','square-pen')+active+prev)
+ }
+ function readPast(n){
+   let snap=s.past[n];if(!snap)return
+   let active=s,body
+   try{
+    s={...start(snap.v,snap.t),...snap,recording:true}
+    body=s.turns.map(t=>{
+      let parts=stream(t).filter(([k])=>!['tools','ask','sources','more','waiting','attachment','micro','refine'].includes(k)).map(z=>z[1]).join('')
+if(t.done&&['draft','revise','polish'].includes(t.kind))parts+='<div class="savedpage">'+esc(pureDoc(t))+'</div>'
+      return parts
+    }).join('')
+   }finally{s=active}
+   modal('past',cases[snap.t].title+' · 回看','<div class="pastbody" inert>'+body+'</div>','history')
+ }
+ function snapshot(complete){
+   return {complete,extra:s.extra,seq:s.seq,t:s.t,v:s.v,mode:s.mode,stage:s.stage,turns:s.turns.map(t=>({...t}))}
+ }
+ function newRound(){
+   if(s.committed){if(!s.seq)return on('second');return modal('leave','开始自由体验？','<p>两轮都已完成，请先导出记录。</p>'+btn('records','导出记录','major')+btn('exit','开始自由体验','plain'))}
+   if(!s.stage){close();paint('top');fieldFocus();return}
+   modal('restart','想重新开始这一轮吗？','<p>对话会留在历史里，问卷从头填写。'+(s.seq?'第一轮的答案会保留。':'填完问卷，就能进入第二轮。')+'</p>'+btn('close','继续这次对话','major')+(s.stage===6?row('review','填写问卷','clipboard-check'):'')+row('restart','重新开始本轮','rotate-ccw'))
+ }
+ function menu(){
+   const ready=s.stage===6,locked=s.recording
+   const fs=document.fullscreenElement?'退出全屏':'全屏体验'
+   let panel=!locked?'<p class="small modehint">助手怎么说明修改计划？</p>'+segment([['A','A 用一段话说'],['B','B 一条条列出']],s.v,'variant'):''
+   panel+=row('fullscreen',fs,'maximize-2')
+   if(!locked)panel+=row('compare','对照看同一条修改计划','layers')
+   panel+=row('tasks',locked?'两轮任务':'切换任务','arrow-right-left',c().short)
+   if(!locked&&!s.stage)panel+=row('consent','两轮试用','notebook-pen')
+   if(ready)panel+=row('review',s.committed?'本轮已完成':s.recording?'体验问卷':'预览问卷','clipboard-check')
+   panel+=row(locked?'study':'settings',locked?'本轮与记录':'设置与记录','sliders-horizontal')
+   modal('menu','对话选项',panel)
+ }
+ function settings(){
+  modal('settings','设置与记录',row('tune','界面与生成速度','sliders-horizontal')+row('study','两轮试用与记录','notebook-pen')+row('install','全屏与下载','download')+'<p class="small">预设对话，未调用模型。自由体验会保存本机对话。正式试用的记录只在当前窗口暂存。</p>','menu')
+ }
+ function taskSheet(){
+
+   if(s.recording){
+     const other=s.past.findIndex(p=>p.complete)
+return modal('tasks','两轮任务',cases.map((x,i)=>row(i===s.t?'close':s.seq?'past:'+other:s.committed?'second':'close',x.title,i?'layers':'images',i===s.t?'当前':s.seq?'回看':'下一轮')).join('')+'<p class="small">顺序由编号安排。两轮评价都交完后，可以再改一次。</p>')
+   }
+  modal('tasks','选择任务',cases.map((o,i)=>btn('task:'+i,`<span>${o.title}</span>`+(i===s.t?ic('check'):''),'r',i?'layers':'images')).join('')+'<p class="small">切换会新建对话。当前内容可从左上角的历史对话找回。</p>')
+ }
+ function fullscreen(){
+   if(document.fullscreenElement)return on('full')
+   if(window.navigator?.standalone||window.matchMedia?.('(display-mode: standalone)')?.matches){close();return notice('已在独立窗口中打开')}
+   if(document.fullscreenEnabled&&typeof root.requestFullscreen==='function')return on('full')
+   return modal('fullhelp','全屏体验','<p>用 Safari 打开独立网址，点「共享」→「添加到主屏幕」。如果看到「作为网页 App 打开」，保持开启。</p><p>从主屏幕进入后，再开始体验。</p>'+btn('close','知道了','major'))
+ }
+
+ function resizeSoft(node,from,duration=215){
+   if(!node||typeof node.animate!=='function'||reduce())return
+   const prior=node._soft
+   if(prior)prior.cancel()
+   const to=node.getBoundingClientRect().height
+   if(!to||Math.abs(from-to)<2)return
+   try{
+     const motion=node.animate([{height:from+'px',overflow:'hidden'},{height:to+'px',overflow:'hidden'}],{duration,easing:'cubic-bezier(.22,.72,.23,1)'})
+     node._soft=motion
+     const clear=()=>{if(node._soft===motion)node._soft=null}
+     motion.onfinish=clear;motion.oncancel=clear
+   }catch{}
+ }
+
+ function updateDock(f){
+   if(dock.dataset.current===f)return
+   const prev=$('.writebox',dock),existing=$('#syText',dock)
+   const reuse=dock.dataset.current&&prev&&typeof prev.replaceChildren==='function'
+   const from=reuse?prev.getBoundingClientRect().height:0
+   const oldText=existing?.value||existing?.placeholder||(reuse?prev.firstElementChild?.textContent:'')||''
+   const oldScroll=existing?.scrollTop||0
+   const action=f.split('<div class="actions">')[1]
+   if(reuse){
+     let tmp=el('div');tmp.innerHTML=f
+     const fresh=$('.writebox',tmp),next=$('#syText',tmp)
+     if(next&&existing){
+       existing.className=next.className;existing.placeholder=next.placeholder
+       if(existing.value!==next.value)existing.value=next.value
+       if(oldText!==(next.value||next.placeholder))existing.scrollTop=0
+     }else prev.replaceChildren(fresh.firstElementChild)
+     if(dock._actions!==action){const group=$('.actions',dock);group.replaceChildren(...Array.from($('.actions',tmp).childNodes));mount(group)}
+   }else{dock.innerHTML=f;mount(dock)}
+   dock._actions=action;dock.dataset.current=f
+   autoSize()
+   if(!reuse)return
+   const fresh=prev.firstElementChild,nextText=fresh.value||fresh.placeholder||fresh.textContent||''
+   const oldGhost=$('.fromword',prev);if(oldGhost)oldGhost.remove()
+   if(!reduce()&&oldText&&oldText!==nextText&&typeof prev.animate==='function'){
+     const direction=fresh.getBoundingClientRect().height>=from?1:-1
+     const ghost=el('div');ghost.className='fromword';ghost.setAttribute('aria-hidden','true')
+     ghost.textContent=oldText;prev.appendChild(ghost);ghost.style.top=(-oldScroll)+'px'
+     let fade=ghost.animate([{opacity:.86,transform:'translateY(0)'},{opacity:0,transform:'translateY('+(-direction*4)+'px)'}],{duration:130,fill:'forwards',easing:'ease-out'})
+     fade.onfinish=fade.oncancel=()=>ghost.remove()
+     if(fresh._lift)fresh._lift.cancel()
+     fresh._lift=fresh.animate([{opacity:.12,transform:'translateY('+(direction*7)+'px)'},{opacity:1,transform:'translateY(0)'}],{duration:210,easing:'ease-out'})
+   }
+   resizeSoft(prev,from,248)
+ }
+ let watchKey='',pendingFrame=false,baseH=0,baseW=0
+ function autoSize(animate=false){
+   const ta=$('#syText',dock);if(!ta||!ta.style)return
+   const box=$('.writebox',dock),before=animate&&box?box.getBoundingClientRect().height:0
+   const vv=window.visualViewport,h=Math.min(root.clientHeight||900,vv?.height||900)
+   const line=Math.max(ui.size-.5,16)*1.52
+   const cap=Math.ceil((s.ready?Math.max(3,Math.floor(Math.min(252,h*.32)/line)):h<480?2:s.stage===4?3:5)*line)+1
+   const w=ta.clientWidth||320,key=[s.stage,s.ready,w,cap,ta.placeholder,ta.value,ui.size].join('|')
+   if(ta._last===key)return;ta._last=key
+   const mirror=el('div');mirror.className='realtext measure';mirror.style.width=w+'px';mirror.textContent=ta.value||ta.placeholder||' '
+   const host=$('.compose',dock)||dock
+   host.appendChild(mirror);ta.style.height=Math.min(cap,Math.max(28,(mirror.scrollHeight||52)+2))+'px';mirror.remove()
+   if(before)resizeSoft(box,before,230)
+ }
+
+ function fieldFocus(fill=false){
+   const ta=$('#syText',dock);if(!ta||!prompt())return
+   if(fill){ta.value=prompt();s.ready=true;const helper=$('.help',dock);if(helper)helper.textContent='点箭头发送';autoSize(true)}
+   if(fill&&s.stage===4){ta.scrollTop=0;return}
+   try{ta.focus({preventScroll:true});if(fill)ta.setSelectionRange(ta.value.length,ta.value.length)}catch{}
+   settleKeyboard()
+ }
+ function syncKeyboard(){
+   pendingFrame=false
+   const vv=window.visualViewport
+   if(!config.standalone||!vv||!root.style||vv.scale>1.02||!vv.height||!vv.width)return
+   const mobile=(window.innerWidth||vv.width)<700||window.matchMedia?.('(pointer:coarse)')?.matches
+   const active=['syText','syid'].includes(document.activeElement?.id)
+   const w=Math.round(vv.width),vh=Math.floor(vv.height)
+   if(Math.abs(baseW-w)>36){baseW=w;baseH=0}
+   if(!active||!baseH)baseH=Math.max(baseH,vh)
+   const small=mobile&&Math.max(baseH,window.innerHeight||0)-vh>92
+   const top=Math.max(0,Math.round(vv.offsetTop||0))
+   const key=[w,vh,top,small,mobile,window.innerHeight,active].join('/')
+   if(key===watchKey)return;watchKey=key
+   root.style.position=mobile?'fixed':''
+   root.style.left=mobile?'0':''
+   root.style.right=mobile?'0':''
+   root.style.margin=mobile?'0 auto':''
+   root.style.height=mobile?Math.floor(Math.min(vh,window.innerHeight||vh))+'px':''
+   root.style.top=mobile?top+'px':''
+   root.style.paddingBottom=small?'0':''
+   root.classList.toggle('shortscreen',mobile&&vh<550)
+   if(mobile&&window.scrollY>0&&typeof window.scrollTo==='function'&&(active||small))window.scrollTo(0,0)
+   autoSize();height();showJump();logView()
+ }
+ function queueKeyboard(){
+   if(pendingFrame)return;pendingFrame=true
+   if(typeof requestAnimationFrame==='function')requestAnimationFrame(syncKeyboard);else syncKeyboard()
+ }
+ let stabilizers=[]
+ function settleKeyboard(){
+   for(let t of stabilizers)clearTimeout(t)
+   queueKeyboard();stabilizers=[90,260,540,820].map(ms=>setTimeout(queueKeyboard,ms))
+ }
+ function initText(){
+   const vv=window.visualViewport
+   if(vv){vv.addEventListener('resize',queueKeyboard);vv.addEventListener('scroll',queueKeyboard)}
+
+   root.addEventListener('focusin',settleKeyboard);root.addEventListener('focusout',settleKeyboard)
+   for(const evt of ['orientationchange','resize','pageshow'])window.addEventListener?.(evt,settleKeyboard)
+   document.addEventListener('visibilitychange',()=>{if(!document.hidden){settleKeyboard();logView()}})
+   root.addEventListener('mousedown',e=>{
+     if(e.target.closest('[data-do^="start:"]')&&document.activeElement?.id==='syText')e.preventDefault()
+   })
+   if(config.standalone)settleKeyboard()
+
+   function act(e){
+    if(e.target.id!=='syText')return
+    if(e.cancelable)e.preventDefault()
+    if(e.inputType==='insertLineBreak'||e.inputType==='insertParagraph')return submit()
+    if(e.data===' '||e.data==='　')return fieldFocus(true)
+    if(e.inputType?.startsWith('delete')){s.ready=false;e.target.value='';autoSize(true);const h=$('.help',dock);if(h)h.textContent=s.stage===4?'展开修改意见':'按空格填入，或直接发送';return}
+    e.target.value=s.ready?prompt():''
+    if(Date.now()-lastTips>2300){notice('这次使用预设消息。按空格填入，或直接点箭头发送。');lastTips=Date.now()}
+   }
+   dock.addEventListener('beforeinput',act)
+   dock.addEventListener('input',e=>{if(e.target.id==='syText'&&e.target.value!==(s.ready?prompt():''))act(e)})
+   if(window.addEventListener)window.addEventListener('pagehide',()=>saveFree())
+ }
+ function showExample(){
+   s.example=true;s.stage=6;s.count=2;s.mode='other'
+   s.turns=['first','follow','draft','revise'].map((kind,id)=>({id,kind,mode:id?'other':'',text:[c().initial,c().more,c().brief,c().change][id],done:id>0,interrupted:id===0,reply:id===1,step:!id?3:timing({kind}).length,already:false}))
+   if(tryEdit){s.turns.pop();s.stage=4}else{s.probe={turn:3,pick:null,closed:null}}s.step=last().step
+ }
+
+ function study(){
+   if(s.recording){
+     const finished=s.committed&&s.seq===1&&s.noticed
+     modal('session','本轮记录',`<p>编号 ${s.rid} · 第 ${s.seq+1} 轮。记录暂存在当前窗口，两轮结束后请导出。</p>`+ (s.stage===6?row('review',s.committed?'本轮已完成':'进入体验问卷','clipboard-check'):'') +(finished?row('records','导出本机记录','download')+row('exit','返回自由体验','log-out'):row('abort','退出本次试用','log-out')),'menu')
+   }else{
+     modal('study','试用与记录',row('consent','开始两轮试用','play')+row('records','本机记录与导出','download',saved.length+' 轮')+'<p class="small">按编号安排任务和版本顺序。两轮评价后可再改一次。</p>','settings')
+   }
+ }
+
+ function consent(){
+
+   veil.hidden=false;layer='invite';veil.dataset.type=layer;toast.hidden=true
+   for(let node of [head,pane,dock,$('.surveybar')])node.inert=true
+   veil.innerHTML=`<section class="sheet enter9" aria-label="两轮试用"><div class="inbody"><div class="inmark">${ic('layers')} 拾页　/　两轮试用</div><h1>一起做两张壁纸</h1><p>先看参考，打开小工具画一画。发完修改意见，留意助手准备改什么、保留什么。</p><div class="entryfields"><label for="syid">试用编号</label><input type="text" id="syid" inputmode="numeric" maxlength="6" placeholder="填写收到的数字编号" autocomplete="off" enterkeyhint="go">${btn('agree','同意并开始','major')}<div class="statusnote" role="status" hidden></div></div><p class="inprivacy">使用预设对话。每轮看完修改稿答 3 题，最后有一道可跳过的回想题。两轮结束后可再改一次。中途的小问题可跳过，随时可退出。</p><p class="inprivacy">编号、操作、用时和答案仅在当前窗口暂存。结束后请导出给研究者。不会记录画的内容。</p>${btn('close','暂不参加，先自由体验','plain')}</div></section>`
+   mount(veil)
+ }
+ function run(id,seq,restart=false){
+   const order=Number(id)%2?'AB':'BA'
+   Object.assign(ui,studyStyle);style()
+let t=restart?s.t:seq?1-s.t:(Math.floor((Number(id)-1)/2)%2)
+   let past=seq||restart?[...s.past,snapshot(!restart)]:[]
+   if(past.length>16)past.splice(past.findIndex(x=>!x.complete),1)
+   let logs=restart?[...(s.restarts||[]),{task:s.t,stage:s.stage,events:s.events}]:[]
+   saveFree();qstep=0
+   s={...start(order[seq],t),recording:true,seq,order,rid:id,past,restarts:logs,attempt:logs.length+1,at:Date.now(),theme:{...ui}}
+   clearTimeout(timer);close();log(restart?'restart':seq?'round_start':'consent',seq+1);paint('top')
+ }
+function tune(){
+   modal('tune','界面与生成速度',`<p class="small">调整会同时应用到两个版本。开始两轮试用后锁定样式。</p>`+
+     [['size','正文字号',15.5,19,.5,' px'],['bold','标题字重',500,700,20,''],['opacity','图标与次要文字',50,76,1,'%'],['icons','图标线宽',1.6,2.5,.05,''],['space','左右留白',14,26,1,' px'],['speed','生成用时',.75,2,.25,' 倍']].map(([k,t,min,max,step,suffix])=>`<label class="r">${t} <input data-range="${k}" type="range" min="${min}" max="${max}" step="${step}" value="${ui[k]}"><small data-out="${k}">${ui[k]}</small>${suffix}</label>`).join('')+
+     `<div class="alt"><b style="font-weight:var(--weight)">想做哪种壁纸？</b><div>划一下，看看手指走过的地方。</div><div class="tool">${['copy','thumbs-up','thumbs-down','refresh-cw'].map(i=>'<span class="hit" style="display:grid;place-items:center">'+ic(i)+'</span>').join('')}</div></div>`+
+     btn('close','应用到两版','major')+`<div class="footlink">${btn('resetstyle','恢复默认值')}</div>`,'settings')
+ }
+
+ function recordOf(){
+   const planCheck=outcome()
+   return {version:'shiye-402.9',optional:{choice:'none',events:[],opened:false},ratedAt:s.seenAt,taskTitle:c().title,branch:s.mode||'auto',path:s.turns.map(t=>[t.kind,t.mode,t.step,!!t.interrupted]),participant:s.rid,round:s.seq+1,attempt:s.attempt,order:s.order,variant:s.v,material:s.t?'Y':'X',condition:'revision_feedback_only',parameters:s.theme,finished:s.committed,answers:{...s.q},planCheck,seen:{...s.seen},eventLog:s.events,restarts:s.restarts||[]}
+ }
+ function records(){
+   const rows=[...saved.filter(d=>!s.recording||d.participant===s.rid),...(s.recording&&!s.committed?[recordOf()]:[])]
+   source=JSON.stringify({schema:6,legend:{planCheck:'第一次修改反馈后，可选的一项计划核对。pick 从 0 开始，2 表示没看清，null 表示未答。skipped、unsure 单列，不能统一当作理解错误。记录首选，打开或复制修改稿、查看修改结果或首次重试后截止。',timing:'全部时间为距本轮开始的毫秒数。planVisible、optionsVisible 为内容首次至少一半在可见区内的采样，不代表注视。when 为 generating 生成中，ready_unopened 已生成但未打开。priorExposure 表示重开前看过同任务的修改步骤。',q0:'主观清晰度',q1:'核对费力程度（越高越费力）',q2:'感知控制感',note:'3 题均为 1 至 5 分，事后自评。按 01 至 04 循环为 XA→YB、XB→YA、YA→XB、YB→XA。X 光带、Y 水波。任务顺序每两个编号交换，四个连续编号形成一组。optional 为评分后自选改动，night 夜色，clock 预览，none 未改，不计入首改评分。第二轮的 recall 为并排对照之前自报的排版顺序，same 感觉相同，unsure 没留意，skip 跳过。留意了排版不代表理解内容。请核对顺序、选改与重开记录。未作答和没看清分开报告。'},rounds:rows},null,2)
+   let intro=s.recording?'你的记录':'当前窗口的记录'
+   modal('records',intro,'<p class="small">关闭窗口前，请导出文件或复制记录。</p>'+rows.map(d=>`<div class="record">${esc(d.participant)} · 第 ${d.round} 轮　${cases[d.material==='Y'?1:0].short}　${d.finished?'已完成':'进行中'}</div>`).join('')+(rows.length?btn('export','导出 JSON 文件','major','download')+row('raw','查看或复制记录','copy')+(s.recording?'':row('clear','清除已完成的本地记录','trash-2')):'<p>自由体验不记录问卷。</p>'),s.recording?'close':'study')
+ }
+
+
+ function questions(){return ['打开修改稿前，我就知道助手准备怎么改。','核对这次修改计划让我觉得费力。','我觉得自己能掌控这次修改。']}
+ function review(){
+  if(s.stage!==6)return notice('生成修改稿后就能填问卷了')
+  if(s.recording&&!s.seen.revise)return modal('beforeReview','先试试修改稿','<p>看完再评价这次修改，刚才的小问题可以不答。</p>'+btn('openfinal','打开修改稿','major')+btn('close','返回对话','plain'))
+  let body=questions().map((q,i)=>`<div class="scoreline" role="group" aria-label="${q}"><p>${q}</p><div class="scale9">${[1,2,3,4,5].map(n=>btn('rate:'+i+'-'+n,n,'rate9','','aria-pressed="'+(s.q[i]===String(n))+'"')).join('')}</div><div class="scale"><span>非常不同意</span><span>非常同意</span></div></div>`).join('')
+  modal('review',s.recording?'评价第一次修改':'预览问卷',`<div class="scorelist">${body}</div><div class="qfoot">${btn('finishq',s.recording?'提交这轮评价':'完成预览','major','',Object.keys(s.q).length===3?'':'disabled')}</div>`)
+ }
+ function finish(){
+  if(!s.recording){close();return notice('这次是自由体验，答案不会保存到问卷')}
+  if(!s.committed){
+    if(!s.seen.revise||!questions().every((q,i)=>/^[1-5]$/.test(s.q[i])))return review()
+    s.seenAt=sinceStart();log('finish');s.committed=true
+    saved.push(JSON.parse(JSON.stringify(recordOf())));write('saved',saved);write('run',s);paint()
+  }
+  if(!s.seq)return modal('between','第一轮已评价','<p>接下来做「'+cases[1-s.t].title+'」。还是先看参考，再打开小工具试一试。</p>'+btn('second','开始第二轮','major'))
+  if(!s.noticed)return noticeQuestion()
+  modal('between','两轮都完成了','<p>请把两轮记录导出给研究者。还想继续玩的话，可以在这张壁纸上再改一次。</p>'+btn('records','导出两轮记录','major')+row('compare','对照看两种排法','layers')+(hasExtra()||s.accepted?'':row('extra','再改一次','square-pen','可选')))
+ }
+ function noticeQuestion(){
+   modal('noticeQuestion','最后，回想一下',`<p>两轮里，助手在「我会这样改」下面，是怎么写修改计划的？</p><div class="notice9">${[['AB','先是一段话，后来分条写'],['BA','先分条写，后来是一段话'],['same','感觉两次差不多'],['unsure','没留意，记不清了'],['skip','跳过']].map(([id,t])=>btn('noticed:'+id,t,'nchoice')).join('')}</div>`)
+ }
+ function afterNotice(z){
+   if(layer!=='noticeQuestion'||s.noticed||!s.seq||!s.committed||!['AB','BA','same','unsure','skip'].includes(z))return
+   s.noticed=z
+   const r=saved.find(d=>d.participant===s.rid&&d.round===2)
+   if(r){r.recall={choice:z,orderCorrect:['AB','BA'].includes(z)?z===s.order:null,shownBeforeComparison:true};write('saved',saved)}
+   write('run',s);paint();finish()
+ }
+ function extraMenu(){
+   if(s.stage!==6||hasExtra()||!s.seen.revise||s.recording&&!(s.committed&&s.seq&&s.noticed))return
+   modal('extra','还想怎么改？',`<p>选一项就发送。之前的修改都会保留。</p>`+row('polish:night','换成夜色版','layers','深蓝底、亮线条')+row('polish:clock','加一个预览按钮','smartphone',s.t?'叠上桌面图标':'叠上锁屏时间')+btn('accept','就用这版','major back9'))
+ }
+ function compare(){
+   if(s.recording&&!(s.committed&&s.seq&&s.noticed))return
+   modal('compare','同一句话，两种排法',`<div class="compare9"><p class="small">同一份${c().title}的修改计划</p><h3>A　用一段话说</h3>${displayPlan(c().plan,'A')}<h3>B　一条条列出</h3>${displayPlan(c().plan,'B')}</div>`+(s.recording?btn('records','导出两轮记录','major'):''))
+ }
+
+ function install(){
+   let supported=typeof root.requestFullscreen==='function'&&document.fullscreenEnabled
+   modal('install','全屏与下载',`<p class="small">导出的版本包含两套材料和 A/B 切换。只保存原型，不带本轮问卷或记录。</p>`+
+   (supported?row('full',document.fullscreenElement?'退出全屏':'进入全屏','maximize-2'):'')+
+   '<p>在 Safari 打开独立网页，轻点共享 → 添加到主屏幕，打开「作为网页 App 打开」。从主屏幕图标重新进入。</p>'+
+   row('pack','下载网站压缩包','download')+row('html','下载单个网页','file-text')+row('code','复制网页源文件','copy')+'<p class="small">网页包用于上传到静态网站。当前窗口只演示预设对话，未连接模型。参考图由本工具绘制，可点开查看原作链接。每个小工具都能单独保存网页和图片。</p>','menu')
+ }
+ function rawText(title,text){
+   source=text;modal('raw',title,`<p class="small">如果系统未允许复制，请长按下面的文本，选择全选、拷贝。</p><textarea readonly aria-label="${title}" autocorrect="off" spellcheck="false"></textarea>`+btn('copyRaw','复制全部','major','copy'))
+   $('textarea',veil).value=text;$('textarea',veil).select()
+ }
+ async function cp(text,title='复制内容',show=false){
+   let ok=false
+   try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);ok=true}}catch{}
+   if(!ok){const a=el('textarea');a.style.cssText='position:absolute;left:0;bottom:0;opacity:0';a.readOnly=true;a.value=text;root.appendChild(a);a.select();a.setSelectionRange(0,text.length);try{ok=document.execCommand('copy')}catch{}a.remove()}
+   if(!ok||show)rawText(title,text)
+   if(ok)notice('已复制')
+   return ok
+ }
+ function download(name,txt,mime){
+   try{let blob=new Blob([txt],{type:mime}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=name;root.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);notice('如未弹出下载，请选择复制')}catch{rawText(name,txt)}
+ }
+
+
+ const reduce=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches
+ const coord=b=>b.getBoundingClientRect().top-pane.getBoundingClientRect().top
+ const nav=(node,anim=false)=>{
+   if(node)pane.scrollTo({top:Math.max(0,pane.scrollTop+coord(node)-6),behavior:anim&&!reduce()?'smooth':'auto'})
+ }
+ let roots=[],parts=[],didInit=false,boxH=0
+ function jumpEnd(){
+
+  const node=roots[roots.length-1];if(!node)return
+  const pos=Math.max(pane.scrollTop+coord(node)-6,pane.scrollHeight-pane.clientHeight)
+  pane.scrollTo({top:pos,behavior:reduce()?'auto':'smooth'})
+ }
+ function showJump(){const a=$('.jump',dock);if(a)a.hidden=pane.scrollHeight-pane.scrollTop-pane.clientHeight<96||!s.stage}
+ function unit(k,cl){let a=el('div');a.className=cl;a.dataset.area=k;return a}
+ function freeze(){
+   let items=$$('[data-row]',feed),cur=items.find(b=>coord(b)+b.getBoundingClientRect().height>6)
+   return cur?[cur,coord(cur)]:null
+ }
+ function preserve(point,oldY){
+   if(point&&feed.contains(point[0])){const diff=coord(point[0])-point[1];if(Math.abs(diff)>0.5)pane.scrollTop+=diff}
+   else pane.scrollTop=oldY
+ }
+ function height(){
+    if(pane.clientHeight&&boxH!==pane.clientHeight){boxH=pane.clientHeight;feed.style.setProperty('--turn-h',Math.max(120,boxH-16)+'px')}
+ }
+ function paint(reason='hold'){
+   const y=pane.scrollTop,point=reason==='hold'?freeze():null
+   if(!didInit){
+    $('[data-do=history]',head).innerHTML=ic('menu');$('[data-do=menu]',head).innerHTML=ic('ellipsis');$('[data-do=new]',head).innerHTML=ic('square-pen');mount(head);didInit=true
+   }
+   if(reason==='top'){feed.innerHTML='';parts=[];roots=[]}
+
+   const title=$('strong',head),label=s.recording?(s.stage?c().title:'第 '+(s.seq+1)+' 轮'):s.v==='A'?'A · 用一段话说':'B · 一条条列出'
+   if(title._label!==label){
+    title._label=label
+    if(s.recording)title.textContent=label
+    else{title.innerHTML=btn('menu',label+ic('chevron-down'),'vselect','','aria-label="切换助手说明修改计划的方式，当前'+label+'"');mount(title)}
+   }
+   surveyBar();updateDock(footer())
+   height()
+   if(!s.stage){
+     let w=welcome();if(!$('.welcome',feed)||reason==='top'||feed._welcome!==w){feed.innerHTML=w;feed._welcome=w;mount(feed)}
+     feed.className='feed empty'
+   }else{
+     if(!roots.length)feed.innerHTML=''
+     feed.className='feed'
+     s.turns.forEach((t,j)=>{
+       if(!roots[j]){
+         let u=unit('turn'+j,'turn');feed.appendChild(u);roots.push(u);parts.push(new Map())
+       }
+       let pos=roots[j],map=parts[j],items=stream(t),keys=new Set(items.map(p=>p[0]))
+       for(let [k,b] of map)if(!keys.has(k)){b.remove();map.delete(k)}
+       let prev=null
+       for(let [k,v] of items){
+          let b=map.get(k)
+          if(!b){
+            b=unit('t'+j+'-'+k,'part');b.dataset.row=k
+            map.set(k,b)
+            const ref=prev?prev.nextSibling:pos.firstChild
+            pos.insertBefore(b,ref||null)
+            if(reason==='tick'&&k!=='waiting'&&j===s.turns.length-1)b.classList.add('blip')
+          }
+          if(b._html!==v){
+             const before=b._html!=null?b.getBoundingClientRect().height:0
+             b._html=v;b.innerHTML=v;mount(b)
+             if((reason==='hold'||reason==='tick')&&before&&k!=='ask'&&k!=='waiting')resizeSoft(b,before)
+          }
+          prev=b
+       }
+     })
+   }
+   syncOther();if(reason==='send')nav(roots[roots.length-1],true)
+   else if(reason==='top')pane.scrollTop=0
+   else if(reason==='hold')preserve(point,y)
+   else if(Math.abs(pane.scrollTop-y)>1)pane.scrollTop=y
+   if(s.recording)write('run',s);else if(reason!=='tick'||!busy())saveFree()
+   showJump();logView()
+ }
+ function schedule(){
+   clearTimeout(timer);if(s.paused||!busy())return
+   const t=last();timer=setTimeout(tick,Math.round((timing(t)[t.step]||1800)*(ui.speed||1)))
+ }
+ function tick(){
+   if(!busy()||s.paused)return
+   const t=last();t.step++;s.step=t.step;log('fragment',[t.id,t.kind,t.step])
+   if(t.kind==='first'&&t.step===2)s.count=2
+   if(t.kind==='revise'&&s.probe?.turn===t.id){if(t.step===1)s.probe.shown=sinceStart();if(t.step===2)s.probe.offered=sinceStart();if(t.step===timing(t).length)s.probe.ready=sinceStart()}
+   if(t.step>=timing(t).length){
+     t.done=true;s.ready=false
+if(t.kind==='first'||t.kind==='follow'){s.stage=2;s.count=2;log('collection_ready',2)}
+     if(t.kind==='draft'){s.stage=4;log('draft_ready')}
+if(t.kind==='revise'||t.kind==='polish'){s.stage=6;log(t.kind==='revise'?'revised':'extra_ready')}
+   }
+paint('tick');schedule()
+ }
+ function reset(v=s.v,t=s.t){
+   saveFree();clearTimeout(timer);clearTimeout(toastTimer);close();toast.hidden=true;s=start(v,t);qstep=0;paint('top')
+ }
+ function begin(kind,text,mode=s.mode,again=false){
+   clearTimeout(timer)
+   if(busy()){last().interrupted=true;last().done=false}
+    if(document.activeElement?.id==='syText')document.activeElement.blur?.()
+   const t={id:s.turns.length,kind,text,mode,reply:kind==='follow'&&!again,step:0,done:false,already:s.count===2}
+   s.turns.push(t);s.mode=mode;s.custom=false;s.paused=false;s.ready=false;s.step=0
+   s.stage={first:1,follow:7,draft:3,revise:5,polish:5}[kind]
+   if(kind==='revise'){
+     if(!s.probe)s.probe={turn:t.id,shown:null,offered:null,planVisible:null,optionsVisible:null,ready:null,picked:null,pick:null,when:null,closed:null,closedBy:null}
+     else {closeCheck('retry');s.seen.revise=false}
+     s.q={};s.hideSurvey=false;s.qpage=0;qstep=0
+   }
+   log(again?'retry':'send',[t.id,kind,mode])
+   paint('send');schedule()
+ }
+ function choose(m){
+   if(![1,2].includes(s.stage))return
+
+   if(m==='other'){if(s.custom)return;s.custom=true;s.ready=false;log('open_other');paint();return}
+begin('follow',asks[m],m)
+ }
+ function submit(){
+   if(s.custom)return notice('点补充内容旁的箭头发送')
+   if(!s.stage)return begin('first',c().initial,'')
+
+   if(s.stage===2)return begin('draft',c().brief)
+if(s.stage===4){if(s.recording&&!s.seen.draft)return showFile(last().id);return begin('revise',c().change)}
+   if(s.stage===6)return notice('本次对话使用预设要求，暂不支持自由输入')
+ }
+ function on(act,button){
+   const [a,z]=act.split(':'),n=Number(z)
+   if(!['nextq','choose','prevq','agree','probe','abort','exit','variant','task','clear','confirmed','confirmnew','starttask','second'].includes(a))log('tap',act)
+   switch(a){
+    case 'verify':return chooseCheck(n)
+case 'openfinal':if(finalTurn())return showFile(finalTurn().id);return
+case 'wallfile':return saveWall(n)
+case 'noticed':return afterNotice(z)
+case 'compare':return compare()
+case 'extra':return extraMenu()
+case 'accept':s.accepted=true;log('extra_decline');close();paint();if(s.recording)return finish();return notice('已保留这版，可以从历史对话里打开')
+case 'polish':if(layer==='extra'&&['night','clock'].includes(z)&&s.stage===6&&!hasExtra()&&s.seen.revise&&(!s.recording||s.committed)){close();s.extra=z;log('extra_choice',z);return begin('polish',extraText[z])}return
+    case 'menu':return menu()
+    case 'settings':return settings()
+    case 'tasks':return taskSheet()
+    case 'fullscreen':return fullscreen()
+    case 'dismiss':s.hideSurvey=true;surveyBar();height();if(s.recording)write('run',s);return
+    case 'history':return previous()
+    case 'restore':return restore(z)
+    case 'forget':{pending=z;return modal('forget','删除这段对话？','<p>删除后无法从本机历史恢复。不会删除调研记录。</p>'+btn('deletechat','删除对话','major')+btn('history','取消','plain'),'history')}
+    case 'deletechat':{if(s.recording)return;chats=chats.filter(x=>x.cid!==pending);writeChats();if(s.cid===pending){clearTimeout(timer);s=start(s.v,s.t);paint('top')}return previous()}
+
+    case 'new':if(s.recording)return newRound()
+      reset(s.v,s.t);fieldFocus();return
+    case 'past':if(s.recording)readPast(n);return
+    case 'restart':if(s.recording&&!s.committed)run(s.rid,s.seq,true);return
+    case 'start':
+      if(s.stage||![0,1].includes(n)||s.recording||s.t===n)return
+      s.t=n;s.ready=false;log('select_task',n)
+      for(let el of $$('.taskitem[data-do^="start:"]',feed))el.setAttribute('aria-pressed',String(el.dataset.do==='start:'+n))
+      feed._welcome=welcome()
+      updateDock(footer());height();showJump()
+      if(s.recording)write('run',s)
+      return
+    case 'toask':return nav($('.ask',feed),true)
+case 'file':return showFile(n)
+
+    case 'fold':{s.expanded[n]=false;const it=$('[data-do="expand:'+n+'"]',feed);const y=it?pane.scrollTop+coord(it)-8:pane.scrollTop;paint();pane.scrollTop=Math.max(0,y);return}
+    case 'close':return close()
+    case 'variant':if(!s.recording){s.v=z;close();paint()}return
+    case 'task':if(s.recording)return;if(s.t===n&&s.stage)return close();if(!s.stage){close();return on('start:'+n)}reset(s.v,n);return
+    case 'extras':return taskSheet()
+
+    case 'free':return notice('这轮对话已结束，点右上角可以新建对话')
+    case 'fill':
+     if(s.custom){nav($('.fillbox',feed),true);return}
+     if(s.stage===1){
+        if(s.step<3)return notice('稍等，马上就能选方向')
+        nav($('.ask',feed),true);return
+     }
+     if(!prompt())return notice(s.stage===6?'已完成修改。体验问卷在右上角菜单里':'正在生成，下一条要求会出现在这里')
+     s.ready=true;paint();fieldFocus(true);return
+    case 'send':return submit()
+
+    case 'cancelmore':s.custom=false;paint();return
+    case 'sendmore':if(s.custom&&[1,2].includes(s.stage))begin('follow',c().more,'other');return
+    case 'pause':s.paused=true;clearTimeout(timer);return paint()
+    case 'resume':s.paused=false;paint();schedule();return
+    case 'mode':return choose(z)
+    case 'down':return jumpEnd()
+    case 'trail':s.expanded['src'+n]=!s.expanded['src'+n];paint();return
+    case 'expand':s.expanded[n]=!s.expanded[n];paint();return
+    case 'src':return reviewDoc(n)
+    case 'copyurl':return cp(data[n][3],'作品链接')
+    case 'up':case 'downvote':s.vote[z]=s.vote[z]===a?'':a;log('feedback',[z,s.vote[z]]);paint();return notice(s.vote[z]?'已收到反馈':'已撤销反馈')
+    case 'retry':{if(n!==s.turns.length-1||busy())return notice('仅支持重试最后一次回答')
+       let t=last();if(s.recording&&s.committed)return finish()
+       return begin(t.kind,'请重新生成这次回答。',t.mode,true)}
+    case 'copy':{let t=s.turns[n];if(!t)return
+     if(t.kind==='revise')closeCheck('copy')
+return cp(['draft','revise','polish'].includes(t.kind)?pureDoc(t):c().pick.map(i=>data[i][0]+'\n'+data[i][2]+'\n'+data[i][3]).join('\n\n')+'\n\n'+c().note,'复制回答')}
+    case 'pack':return zipDownload()
+    case 'html':return download('index.html',offline(false),'text/html;charset=utf-8')
+    case 'code':return rawText('网页源文件',offline(false))
+    case 'install':return install()
+    case 'tune':return tune()
+    case 'resetstyle':Object.assign(ui,{size:16.5,icons:1.95,opacity:61,space:19,bold:560,speed:1});style();return tune()
+    case 'study':return study()
+    case 'consent':editMsg='ok';return consent()
+    case 'agree':{let val=$('#syid',veil).value.trim();if(!/^[0-9]{1,6}$/.test(val)||+val<1)return notice('请填一个大于 0 的数字编号');if(saved.some(d=>+d.participant===+val))return notice('这个编号已经使用过，请换一个');run(val,0);return}
+    case 'review':if(s.committed)return finish();return review()
+case 'rate':{
+ if(layer!=='review'||s.committed||!/^([0-2])-([1-5])$/.test(z))return
+ const [k,val]=z.split('-');s.q[k]=val;log('answer_question',[Number(k),val])
+ for(let node of $$('[data-do^="rate:'+k+'-"]',veil))node.setAttribute('aria-pressed',String(node.dataset.do===act))
+ let done=$('[data-do="finishq"]',veil);if(done)done.disabled=Object.keys(s.q).length!==3;return
+}
+case 'finishq':if(layer==='review'&&questions().every((q,i)=>s.q[i]!=null))return finish();return
+    case 'second':if(s.committed&&!s.seq)return run(s.rid,1);return
+    case 'abort':return modal('abort','退出当前试用？','<p>退出后没有提交的答案会丢失。已提交的记录可在本窗口导出。</p>'+btn('exit','退出试用','major')+btn('close','继续试用','major back9'),'study')
+    case 'exit':write('run',null);reset('A',0);return
+    case 'records':return records()
+    case 'clear':return modal('clean','清空已提交的记录？','<p>请先确认已导出。清空后无法恢复。</p>'+btn('confirmed','确认清空','major'),'records')
+    case 'confirmed':saved.splice(0);write('saved',saved);if(s.committed){write('run',null);reset('A',0)}else records();return
+    case 'export':download('shiye-'+(s.rid||'records')+'.json',source,'application/json');return
+    case 'raw':return rawText('匿名记录',source)
+    case 'copyRaw':return cp(source,'复制文本')
+    case 'full':close();try{const t=document.fullscreenElement?document.exitFullscreen():root.requestFullscreen();t?.catch(()=>notice('请使用本地全屏版'))}catch{notice('请使用本地全屏版')}return
+   }
+ }
+ root.addEventListener('click',e=>{
+   const b=e.target.closest('[data-do]');if(b&&!b.disabled){e.preventDefault();on(b.dataset.do,b)}else if(e.target.closest('[data-origin]'))log('external_link',e.target.closest('[data-origin]').dataset.origin)
+ })
+ root.addEventListener('input',e=>{const k=e.target.dataset.range;if(k){ui[k]=+e.target.value;$(`[data-out="${k}"]`,veil).textContent=e.target.value;style()}})
+ document.addEventListener('keydown',e=>{
+if(layer==='invite'&&e.target.id==='syid'&&e.key==='Enter'){e.preventDefault();return on('agree')}
+if(e.key==='Escape'&&layer){close();return}
+   if(layer||e.metaKey||e.ctrlKey||e.altKey||e.isComposing||e.repeat||!prompt())return
+   if(e.target?.id==='syText'){if(e.key===' '){e.preventDefault();fieldFocus(true)}else if(e.key==='Enter'){e.preventDefault();submit()}return}
+   if(e.key===' '&&(!root.contains(document.activeElement)||document.activeElement.dataset.do==='fill'||document.activeElement===root)){e.preventDefault();if(!s.ready)on('fill')}
+   else if(e.key==='Enter'&&s.ready&&(!root.contains(document.activeElement)||document.activeElement.dataset.do==='fill')){e.preventDefault();on('send')}
+   else if(e.key.length===1&&e.key!==' ')notice('暂未开放自由输入。点灰字就能用这条要求。')
+ })
+ let lastSection='',lastScroll=0
+ pane.addEventListener('scroll',()=>{
+   showJump();logView();if(!s.recording||s.committed||Date.now()-lastScroll<180)return
+   lastScroll=Date.now();const line=pane.getBoundingClientRect().top+pane.clientHeight*.5
+   const current=$$('[data-area]',feed).reverse().find(e=>{const r=e.getBoundingClientRect();return r.top<=line&&r.bottom>=line})?.dataset.area
+   if(current&&lastSection!==current){lastSection=current;log('viewport_section',current)}
+ },{passive:true})
+ initText();if(demo&&!invited)showExample();style();paint('top');if(s.turns.length)nav(roots[roots.length-1]);queueKeyboard();schedule();if(!invited&&(query?.get('compare')==='1'||/^#compare/.test(location.hash)))compare();
+ if(!invited&&demo&&((query?.get('wall')==='1')||/^#wall/.test(location.hash)))showFile(last().id);
+ if(typeof ResizeObserver==='function'){let obs=new ResizeObserver(()=>{height();showJump();logView()});obs.observe(pane)}
+if(s.committed&&!hasExtra())finish();else if(invited&&!s.recording)consent()
+
+})(document.getElementById("shiyu"),...[[["Silk","一笔画出光丝","拖动鼠标，发光的细线交织成图案。","https://weavesilk.com/","Silk","让一笔变成一束细线，轻轻一划就有层次。"],["Stylised Mouse Trails","会转弯的尾迹","指针往哪里走，彩色线条就跟到哪里。","https://tympanus.net/codrops/2019/09/24/crafting-stylised-mouse-trails-with-ogl/","Codrops","转弯时让线条错开，手指停下后把光留在画面里。"],["Ripple Effect on a Texture","水面上的圆环","碰到画面，圆形的水波就散开。","https://tympanus.net/codrops/2021/11/22/ripple-effect-on-a-texture-with-three-js/","Codrops","把按下的位置当作圆心，几层圆环就有了远近。"],["Water-like Distortion","跟着手走的涟漪","划过画面，经过的地方会接连泛起水波。","https://tympanus.net/codrops/2019/10/08/creating-a-water-like-distortion-effect-with-three-js/","Codrops","隔一小段留下一圈涟漪，划得长，留下的水波就多。"]],[{"title":"光带壁纸","short":"光带","full":"用手指画出一束光，存成锁屏壁纸。","initial":"我想做个画手机壁纸的小工具，手指在屏幕上划一下，就能画出一束光。先帮我找两个可以参考的例子吧。","pick":[0,1],"more":"我不太会画画，能不能随便划一下就好看？最好点一下也能出图。","brief":"帮我做个可以直接玩的手机版吧。打开先给我看个例子，我也能自己画，喜欢的话就存成壁纸。","change":"我刚试了下，光带正好挡住锁屏的时间了，顶上给我留点空吧。还有一开页面就是画好的，要不把示例删了……哎，还是留着，想看时再点开。画错一笔能不能只退这一步？清空和保存都别去掉。","name":"流光","en":"LIGHT","thing":"光带","options":["四分之一","三分之一","没看清"],"answer":0,"note":"我会让一笔散成很多根细细的光丝。慢慢划出弧线，就能得到一条像丝带一样的光。","group":"划一下画出光带，点一下也能试。","plan":[["顶部四分之一","画面顶部四分之一留给锁屏时间。"],["看示例","打开先给你空画布，点「看示例」才显示光带。"],["撤销上一笔","画错了可以撤销上一笔。"],["清空和保存","清空和保存都会保留。"]]},{"title":"水波壁纸","short":"水波","full":"用手指画出一串水波，存成桌面壁纸。","initial":"我想做个画手机壁纸的小工具，手指在屏幕上划一下，就能留下一串水波。先帮我找两个可以参考的例子吧。","pick":[2,3],"more":"我不太会画画，能不能随便划一下就好看？最好点一下也能出图。","brief":"帮我做个可以直接玩的手机版吧。打开先给我看个例子，我也能自己画，喜欢的话就存成壁纸。","change":"我划了一下，水波挤在一起了。要不就把小圈都去掉吧……等下，原来那种密的我有时候也想用。能让我自己切换疏密吗？打开时先稀一点，切换的时候别让我重新画。清空和保存也都留着。","name":"涟漪","en":"RIPPLE","thing":"水波","options":["三档","两档","没看清"],"answer":1,"note":"我会沿着手指走过的路线留下一圈圈水波。几圈水波交叠起来，就像雨点落在池塘里。","group":"划一下画出水波，点一下也能试。","plan":[["两档","水波疏密可以选两档。"],["先用疏的","打开时先用疏的，想要原来的效果就选「密」。"],["不用重画","切换时会保留你画的路线，不用重画。"],["清空和保存","清空和保存都会保留。"]]}],["#shiyu{\n --ink:#242426;--soft:#69696d;--icon:rgba(10,10,14,.61);--s:16.5px;--lead:1.62;--w:1.95;--g:19px;--weight:560;--pale:#f4f4f5;--line:#eaeaec;\n font:400 var(--s)/var(--lead) -apple-system,BlinkMacSystemFont,\"SF Pro Text\",\"PingFang SC\",\"Microsoft YaHei\",system-ui,sans-serif;\n color:var(--ink);background:#fff;position:relative;isolation:isolate;display:flex;flex-direction:column;margin:auto;overflow:hidden;max-width:435px;height:702px;height:min(802px,182cqw);min-height:574px;\n color-scheme:light;-webkit-text-size-adjust:100%;text-align:left;letter-spacing:.005em;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent;\n}\n#shiyu *{box-sizing:border-box}\n#shiyu :is(h1,h2,h3,p,section,article,ul,hr){margin:0;padding:0}\n#shiyu :is(button,input,textarea,select,a){font:inherit;letter-spacing:inherit;color:inherit;outline-offset:-2px;touch-action:manipulation}\n#shiyu button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.4;appearance:none;-webkit-appearance:none;padding:0;border:0;background:none;text-align:inherit;min-width:0;user-select:none;transition:opacity .15s,transform .15s,background .16s}\n#shiyu button:active{opacity:.62;transform:scale(.975)}\n#shiyu button[disabled]{opacity:.45}\n#shiyu [hidden]{display:none!important}\n#shiyu a{text-decoration:none}\n#shiyu .ico{width:1em;height:1em;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:20px;line-height:1;font-family:system-ui}\n#shiyu .ico svg{width:100%;height:100%;stroke-width:var(--w);fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;display:block}\n#shiyu .bar{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:center;flex:none;padding:6px 9px 5px;z-index:3;background:#fff;position:relative}\n#shiyu .bar strong{font-weight:600;text-align:center;font-size:16.6px;line-height:1.35;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n#shiyu .hit{width:44px;height:44px;color:var(--icon);flex:none;border-radius:50%}\n#shiyu .bar .hit{color:rgba(0,0,0,.78)}\n#shiyu .bar .ico{font-size:22px}\n#shiyu .scroll{min-height:0;flex:1;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;overflow-anchor:none;scroll-padding-block:12px}\n#shiyu .scroll::-webkit-scrollbar,#shiyu .rail::-webkit-scrollbar{display:none}\n#shiyu .feed{padding:10px var(--g) 24px;min-height:100%}\n#shiyu .me{margin:19px 0 22px auto;width:fit-content;max-width:87%;padding:11px 16px;background:#f2f2f3;border-radius:21px;line-height:1.55;white-space:pre-wrap}\n#shiyu .me:first-child{margin-top:7px}\n#shiyu .small,#shiyu small{font-size:13.5px;color:var(--soft);line-height:1.5}\n#shiyu .dim{color:var(--soft)}\n#shiyu .tool{display:flex;gap:0;align-items:center;margin:4px 0 0 -11px}\n#shiyu .tool .hit .ico{font-size:18.5px}\n#shiyu .tool [aria-pressed=true]{color:var(--ink)}\n#shiyu .tool [aria-pressed=true] svg{fill:currentColor}\n#shiyu .loading{display:flex;align-items:center;gap:9px;min-height:40px;color:var(--soft);font-size:14px}\n#shiyu .loading i{width:14px;height:14px;border-radius:50%;background:conic-gradient(from 180deg,#e2e2e4,#505054);mask:radial-gradient(transparent 42%,#000 46%);-webkit-mask:radial-gradient(transparent 42%,#000 46%);animation:shiyurot 1.05s linear infinite}\n@keyframes shiyurot{to{transform:rotate(360deg)}}\n@keyframes shiyurise{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:none}}\n#shiyu .rise{animation:shiyurise .24s ease-out}\n#shiyu .dock{flex:none;padding:6px 12px 10px;z-index:3;background:#fff;position:relative}\n#shiyu .compose{background:white;border:1px solid #e4e4e6;box-shadow:0 2px 12px #15151c0b,0 6px 32px #16161c06;border-radius:26px;padding:13px 10px 9px}\n#shiyu .compose .prompt{display:block;width:100%;font-size:calc(var(--s) - .5px);line-height:1.5;padding:0 7px;color:#77777b;white-space:pre-line;text-align:left;max-height:128px;overflow:auto}\n#shiyu .compose .prompt.active{color:var(--ink)}\n#shiyu .compose .actions{display:flex;align-items:center;justify-content:space-between;margin-top:7px;gap:5px;min-height:40px}\n#shiyu .compose .actions .help{flex:1;line-height:1.35;color:var(--soft);font-size:13px;text-align:left;justify-content:flex-start}\n#shiyu .actions .help .ico{font-size:16px}\n#shiyu .circle{width:39px;height:39px;flex:none;border-radius:50%;background:#f2f2f3;position:relative}\n#shiyu .circle .ico{font-size:21px}\n#shiyu .circle.dark{background:#222225;color:#fff;--w:2.4}\n#shiyu .circle.dark [data-stop] {width:13px;height:13px;background:#fff;border-radius:3px}\n#shiyu .circle.pale{background:#e2e2e4;color:#777}\n#shiyu .alt{padding:9px 12px;margin:9px 0;background:#f5f5f6;border-radius:12px}\n#shiyu .alt .choice button{font-size:14px}\n#shiyu .veil{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;z-index:9;background:#14141835}\n#shiyu .outside{position:absolute;inset:0;width:100%;height:100%}\n#shiyu .sheet{position:relative;padding:6px 20px 22px;max-height:90%;overflow:auto;overscroll-behavior:contain;border-radius:24px 24px 0 0;background:#fff;box-shadow:0 -2px 18px #0000000b}\n#shiyu .grip{width:37px;height:4px;border-radius:4px;background:#dedee1;margin:4px auto 5px}\n#shiyu .stitle{display:flex;align-items:center;justify-content:space-between;min-height:47px;margin-right:-8px}\n#shiyu .stitle strong{font-weight:600;font-size:18px}\n#shiyu .stitle .ico{font-size:20px}\n#shiyu .r{display:flex;align-items:center;justify-content:space-between;min-height:52px;border-bottom:1px solid var(--line);width:100%;text-align:left;font-size:16px;gap:10px}\n#shiyu .r .ico{font-size:19px;color:var(--icon)}\n#shiyu .r>span:not(.ico){flex:1}\n#shiyu .r:last-child{border-bottom:0}\n#shiyu .r .ico:last-child{font-size:16px;color:#8e8e92}\n#shiyu .seg{display:flex;gap:4px;padding:4px;border-radius:14px;width:100%;background:var(--pale);margin:8px 0}\n#shiyu .seg button{flex:1;min-height:38px;border-radius:11px;text-align:center;font-size:14px;color:#5f5f64}\n#shiyu .seg .on{background:white;color:var(--ink);box-shadow:0 1px 5px #0001;font-weight:550}\n#shiyu .sheet p{margin:11px 0 12px;line-height:1.6;font-size:15px}\n#shiyu .sheet h3{margin:15px 0 5px;font-size:16px;font-weight:550;line-height:1.5}\n#shiyu .major{width:100%;background:var(--ink);color:#fff;font-size:16px;min-height:47px;border-radius:28px;margin:13px 0 2px;justify-content:center;font-weight:550}\n#shiyu .opt{padding:12px 0;display:flex;gap:8px;align-items:center;min-height:44px;width:100%;font-size:15px;justify-content:flex-start}\n#shiyu .opt .ico{font-size:20px;color:var(--icon)}\n#shiyu .sheet textarea,#shiyu .sheet input[type=text]{resize:none;font-size:16px;display:block;width:100%;border:1px solid #ccc;border-radius:12px;background:#fff;padding:10px}\n#shiyu .sheet textarea{font:13px/1.4 monospace;white-space:pre;overflow:auto;height:125px;user-select:text}\n#shiyu .sheet input[type=range]{accent-color:#35353a;width:50%;height:40px}\n#shiyu .sheet .small{font-size:13.5px}\n#shiyu .toast{position:absolute;bottom:23%;z-index:14;left:50%;transform:translateX(-50%);border-radius:19px;text-align:center;max-width:90%;width:max-content;background:#28282bed;color:white;font-size:14px;padding:9px 15px;box-shadow:0 4px 14px #0001;line-height:1.45;pointer-events:none}\n#shiyu .footlink{margin:12px 0 5px;text-align:center}\n#shiyu .footlink button{min-height:40px;display:inline-flex;padding:0 8px;font-size:14px;font-weight:500;color:var(--soft)}\n#shiyu .bartext{font-size:13px;color:var(--soft);text-align:center}\n#shiyu .scale{font-size:13px;display:flex;justify-content:space-between;gap:5px;color:var(--soft)}\n#shiyu .readlink{text-decoration:underline;text-decoration-color:#999;text-underline-offset:3px}\n#shiyu .marker{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border:1.5px solid #999;border-radius:50%;flex-shrink:0}\n#shiyu .marker.fill{border:5.5px solid #26262a}\n#shiyu .record{padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}\n@media(max-width:355px){#shiyu{--g:16px;--s:16px}#shiyu .welcome h1{font-size:21px}#shiyu .dock{padding-inline:9px}#shiyu .item h3{font-size:16px}#shiyu .sheet{padding-inline:15px}}\n@media(prefers-reduced-motion:reduce){#shiyu *,#shiyu *::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}\n#shiyu:fullscreen{height:100%;width:100%;min-height:0;max-width:none;margin:0}\n#shiyu:fullscreen .bar,#shiyu:fullscreen .dock,#shiyu:fullscreen .scroll{width:100%;max-width:635px;margin-inline:auto}\n#shiyu .sheet input{min-width:0}\n#shiyu .blip{animation:shiyurise .26s ease-out}\n#shiyu .dock .prompt{user-select:none}\n#shiyu .sheet h3{line-height:1.5}\n#shiyu button.help{min-height:40px}\n#shiyu .ico i{font-style:normal}\n#shiyu .ico i:empty::before{content:attr(data-char);font-size:.95em}\n#shiyu .stitle>.hit{width:42px}\n#shiyu .toast{white-space:normal}\n#shiyu .seg .on{box-shadow:0 1px 6px #18181a10}\n#shiyu{--blue:#174db4;--fade:#f3f5f7;--edge:#e9e9eb;--shadow:0 2px 10px #20232c09,0 4px 28px #25232c05;--pale:#f3f3f5;--paper:#fff;box-sizing:border-box}\n#shiyu .bar{display:flex;justify-content:space-between;background:linear-gradient(180deg,#fff 75%,#ffffffed);padding:9px 14px 7px;gap:12px}\n#shiyu .bar .hit,#shiyu .compose,#shiyu .jump{background:#fff;border:1px solid #e7e7e9;box-shadow:var(--shadow)}\n#shiyu .bar .hit{width:44px;height:44px;flex-shrink:0;color:#333539;--w:2}\n#shiyu .bar .ico{font-size:21px}\n#shiyu .bar strong{font-size:16px;font-weight:var(--weight);letter-spacing:.01em}\n#shiyu .bar .hit:first-child .ico{font-size:22px}\n#shiyu .dock{padding:7px 13px 10px}\n#shiyu .compose{border-radius:26px;box-shadow:0 1px 4px #1111,0 4px 28px #20202008;padding:12px 10px 9px}\n#shiyu .dock button.help{font-size:13px;font-weight:460}\n#shiyu .turn{display:flow-root;overflow-anchor:none;padding:0 0 18px}\n#shiyu .turn:last-child{min-height:var(--turn-h,450px);padding-bottom:5px}\n#shiyu .part{min-width:0;display:flow-root}\n#shiyu .me{font-weight:400;line-height:1.58;max-width:89%;border-radius:21px;padding:11px 15px;margin:5px 0 14px auto;overflow-wrap:anywhere}\n#shiyu .quoted{color:#6c6c73;display:flex;gap:6px;align-items:flex-start;font-size:14px;border-bottom:1px solid #e0e0e3;padding-bottom:8px;margin-bottom:8px}\n#shiyu .quoted .ico{font-size:16px;margin-top:2px}\n#shiyu .prose{padding:6px 0 10px}\n#shiyu .sources{min-height:39px;font-size:13.5px;color:#686b70;display:flex;max-width:100%;gap:7px;justify-content:flex-start}\n#shiyu .sources>span:not(.ico){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}\n#shiyu .sources .ico{font-size:15px}\n#shiyu .sourceslist{display:grid;justify-items:start;gap:0;padding:0 0 12px 22px}\n#shiyu .sourceslist .site{color:var(--ink);min-height:43px;font-size:14px;font-weight:500}\n#shiyu .sourceslist .ico{font-size:14px}\n#shiyu .ask{margin:8px 0 12px;background:#fff;border:1px solid #e5e6ea;border-radius:23px;padding:16px 16px 6px;box-shadow:var(--shadow)}\n#shiyu .asked{color:var(--soft);padding:4px 0}\n#shiyu .ask>p{margin:4px 0 9px;font-size:14px;color:var(--soft)}\n#shiyu h3{font-size:calc(var(--s) + .5px);font-weight:var(--weight);line-height:1.48}\n#shiyu .choicebtn{display:flex;width:100%;padding:11px 0;justify-content:space-between;border-top:1px solid #efeff0;min-height:48px;color:var(--ink);font-size:calc(var(--s) - 1px);font-weight:500}\n#shiyu .choicebtn .ico{font-size:16px;opacity:.85}\n#shiyu .choicebtn:active,#shiyu .plain:active{background:#f6f8fa}\n#shiyu .inlinetools{display:flex;align-items:center;justify-content:space-between;margin-top:5px}\n#shiyu .plain{min-height:44px;color:var(--ink);font-weight:500;font-size:15px}\n#shiyu .plain .ico{font-size:16px}\n#shiyu .entry p,#shiyu .result p,#shiyu .pageitem p,#shiyu .title p{font-size:calc(var(--s) - .5px);line-height:1.66}\n#shiyu p.take,#shiyu p.advice{margin-top:8px;color:#45484c}\n#shiyu .take b,#shiyu .advice b{color:#313337;font-weight:var(--weight)}\n#shiyu .title{padding:15px 0 4px}\n#shiyu .meta{font-size:14px;color:var(--soft);margin:0 0 5px}\n#shiyu h2{font-weight:600;font-size:calc(var(--s) + 4px);margin-bottom:10px;line-height:1.4}\n#shiyu .pageitem{padding:17px 0 20px;border-bottom:1px solid var(--edge)}\n#shiyu .revised .pageitem{border:0}\n#shiyu .tool .hit{width:44px;height:44px}\n#shiyu .opt{justify-content:flex-start}\n#shiyu .r>.ico:last-child{font-size:17px}\n#shiyu .sheet .seg button{min-height:44px}\n#shiyu .jump .ico{font-size:19px}\n@media(prefers-reduced-motion:reduce){#shiyu *,#shiyu *:before,#shiyu *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}\n#shiyu{--edge:#e7e7e9;--ink:#212124;--pale:#f3f3f5;--ui:15px;--plate:0 1px 3px #18182005,0 3px 18px #18182008;--strong:570;--thumb:54px;--quiet:#66666b}\n#shiyu .bar{display:grid;grid-template-columns:90px minmax(0,1fr) 90px;padding:8px 13px;gap:1px}\n#shiyu .bar .history,#shiyu .navpair,#shiyu .compose,#shiyu .jump,#shiyu .ask{background:white;border:1px solid var(--edge);box-shadow:var(--plate)}\n#shiyu .navpair{display:flex;align-items:center;border-radius:999px;height:44px}\n#shiyu .navpair .hit{border:0;background:transparent;box-shadow:none}\n#shiyu .bar strong{font-size:16px;font-weight:var(--weight);letter-spacing:.01em}\n#shiyu .bar .ico,#shiyu .bar .hit:first-child .ico{font-size:21px}\n#shiyu .bar [data-do=\"menu\"] .ico{font-size:22px}\n#shiyu .feed.empty{display:flex;flex-direction:column;justify-content:flex-end;padding-top:6px;padding-bottom:15px}\n#shiyu .welcome{padding:12px 2px 2px;margin:0;text-align:left}\n#shiyu .welcome h1{font-size:21px;font-weight:600;line-height:1.45;letter-spacing:-.01em}\n#shiyu .welcome>p{margin:7px 0 17px;color:var(--soft);font-size:14px;line-height:1.6}\n#shiyu .tasks{display:grid;gap:7px}\n#shiyu .taskitem{padding:12px 13px;width:100%;display:flex;align-items:center;justify-content:flex-start;text-align:left;border-radius:18px;gap:12px;min-height:68px}\n#shiyu .taskitem[aria-pressed=true]{background:#f4f4f5}\n#shiyu .topicico{width:25px;color:#58595c;display:flex;align-items:center;justify-content:center}\n#shiyu .topicico .ico{font-size:21px}\n#shiyu .tc{display:grid;gap:3px;flex:1}\n#shiyu .tc b{font-size:16px;line-height:1.4;font-weight:var(--weight)}\n#shiyu .tc small{font-size:13.5px}\n#shiyu .pick{width:20px;height:20px;border:1.4px solid #d1d1d4;border-radius:50%;display:grid;place-items:center;flex:none}\n#shiyu .taskitem[aria-pressed=true] .pick{background:#242426;border-color:#242426;color:white}\n#shiyu .pick .ico{font-size:13px;--w:2.6}\n#shiyu .realtext{display:block;background:transparent;resize:none;width:100%;padding:0 7px;border:0;border-radius:0;font-size:max(16px,calc(var(--s) - .5px));line-height:1.53;min-height:28px;max-height:124px;caret-color:#1f51b7;color:var(--ink);overflow:auto;outline:none;box-shadow:none;-webkit-appearance:none}\n#shiyu .realtext::placeholder{color:#737379;opacity:1}\n#shiyu .compose{padding:14px 11px 9px;border-radius:26px;box-shadow:0 1px 3px #13131d0a,0 5px 26px #1414210c}\n#shiyu .circle{height:40px;width:40px}\n#shiyu .compose .actions{gap:6px}\n#shiyu .compose .help{padding-left:3px;text-align:left;min-width:0}\n#shiyu .compose .prompt{min-height:28px;display:flex;align-items:center;justify-content:flex-start}\n#shiyu .sources{min-height:44px;color:var(--soft);font-size:13.5px;max-width:100%}\n#shiyu .sourceslist .site{font-weight:500;min-height:44px}\n#shiyu .ack{font-size:var(--s);line-height:1.67;padding-block:4px 1px}\n#shiyu .map{background:#f5f6f8;padding:15px 16px;margin:4px 0 6px;border-radius:18px;font-size:var(--ui);line-height:1.56}\n#shiyu .map strong{font-size:calc(var(--s) - .5px);font-weight:600}\n#shiyu .map dl,#shiyu .map dt,#shiyu .map dd{margin:0;padding:0}\n#shiyu .map dl{display:grid;gap:8px;margin-top:10px}\n#shiyu .map dl>div,#shiyu .kept{display:grid;grid-template-columns:3.4em minmax(0,1fr);align-items:baseline;gap:8px}\n#shiyu .map dt,#shiyu .kept b{color:var(--quiet);font-size:14px;font-weight:500}\n#shiyu .map dd{font-size:calc(var(--s) - 1px)}\n#shiyu .map .to{color:#48494c;font-weight:600}\n#shiyu .kept{padding:10px 13px;background:#f5f6f8;border-radius:13px;font-size:15px;margin:8px 0}\n#shiyu .fieldnote{margin-top:12px;font-size:13px;font-weight:540;color:var(--soft)}\n#shiyu .pageitem.tracked{padding:0 0 0 13px;border-left:2px solid #b9bbc0;margin:10px 0 16px}\n#shiyu .groupnote{font-weight:var(--weight);margin:8px 0 6px;font-size:16px}\n#shiyu .amount,#shiyu .asked{font-size:14px;color:var(--soft)}\n#shiyu .work{min-width:0}\n#shiyu .workline{display:grid;align-items:center;grid-template-columns:var(--thumb) minmax(0,1fr) 16px;gap:12px;padding:12px 0;width:100%;text-align:left;line-height:1.5;border-radius:11px}\n#shiyu .workline:active,#shiyu .r:active,#shiyu .choicebtn:active{background:var(--pale);opacity:.88;transform:none}\n#shiyu .workline>.ico{font-size:16px;color:#85868a}\n#shiyu .visual{width:var(--thumb);height:var(--thumb);background:#f1f1f3;color:#8e8f94;border-radius:12px;display:grid;place-items:center;overflow:hidden}\n#shiyu .visual .ico{font-size:22px;--w:1.65}\n#shiyu .visual img{display:block;width:100%;height:100%;object-fit:cover}\n#shiyu .workcopy{display:grid;gap:4px;min-width:0}\n#shiyu .workcopy b{font-size:calc(var(--s) - .5px);font-weight:var(--weight);line-height:1.38}\n#shiyu .workcopy>span{font-size:14px;color:var(--quiet);line-height:1.55}\n#shiyu .workcopy em{font-size:12px;color:var(--quiet);font-style:normal;margin-left:6px;font-weight:450}\n#shiyu .learn{margin:0 0 12px calc(var(--thumb) + 12px);font-size:14px;line-height:1.65}\n#shiyu .learn b{font-weight:var(--weight)}\n#shiyu .recap{margin:14px 0 4px;padding:18px 0 7px;border-top:1px solid var(--edge)}\n#shiyu .recap>p{margin:6px 0 7px;font-size:calc(var(--s) - .5px)}\n#shiyu .shelf{border:1px solid var(--edge);background:white;border-radius:18px;overflow:hidden;margin:6px 0 10px}\n#shiyu .shelfbtn,#shiyu .fold{padding:12px 15px;width:100%;min-height:48px;text-align:left;color:#414247;font-size:var(--ui);font-weight:510;display:flex;align-items:center;justify-content:space-between}\n#shiyu .shelfbtn .ico,#shiyu .fold .ico{font-size:17px;color:var(--icon)}\n#shiyu .shelf .work{padding-inline:13px}\n#shiyu .shelf .pageitem{margin:0 14px}\n#shiyu .shelf .pageitem .work{padding:0}\n#shiyu .fold{border-top:1px solid var(--edge);justify-content:center}\n#shiyu .ask{border-radius:21px;margin:14px 0;padding-inline:16px}\n#shiyu .choicebtn{color:#26272a;font-size:calc(var(--s) - .5px);font-weight:480}\n#shiyu .choicebtn .ico{font-size:17px;color:var(--icon)}\n#shiyu .cover,#shiyu .sheet .web{color:var(--blue)}\n#shiyu .sheet .web{font-size:13px;display:inline-block;line-height:2.3}\n#shiyu .artinfo h3{margin:12px 0 1px;font-size:19px}\n#shiyu .previewimg{margin:14px 0}\n#shiyu .previewimg img{display:block;max-height:185px;width:auto;max-width:100%;object-fit:contain;border-radius:12px}\n#shiyu .previewimg figcaption{color:var(--soft);font-size:12px;line-height:1.5;margin-top:8px}\n#shiyu .sourceactions{display:grid;gap:10px;margin:20px 0 4px}\n#shiyu .sourceactions .capsule,#shiyu .major{border-radius:999px;display:flex;width:100%;align-items:center;justify-content:center;min-height:48px;padding:10px 15px;font-size:16px;font-weight:var(--weight);line-height:1.4;gap:8px;border:1px solid var(--ink)}\n#shiyu .sourceactions .capsule .ico{font-size:18px}\n#shiyu .solid,#shiyu .major{color:white;background:var(--ink)}\n#shiyu .sourceactions .outline{color:var(--ink);background:white;border-color:#d8d8dd}\n#shiyu .sheet{max-height:90%;padding-bottom:max(18px,env(safe-area-inset-bottom));scrollbar-width:thin}\n#shiyu .sheet .r{min-height:51px;font-size:var(--ui);font-weight:470}\n#shiyu .r small{font-size:13px}\n#shiyu .sheet .r .ico,#shiyu .thread .ico{font-size:19px}\n#shiyu .sheet .r>.ico:last-child{font-size:16px}\n#shiyu .sheet .r[data-do^=\"task:\"]>.ico:last-child{color:#343536}\n#shiyu .veil{background:#13141a36}\n#shiyu .veil[data-type=menu]{align-items:flex-end;justify-content:flex-start;padding:calc(env(safe-area-inset-top,0px) + 61px) 12px 12px;background:#0c101919}\n#shiyu .veil[data-type=menu] .sheet{padding:8px 14px;width:min(255px,100%);max-height:100%;border-radius:23px;box-shadow:0 8px 36px #0002}\n#shiyu .veil[data-type=menu] :is(.stitle,.grip),#shiyu .veil[data-type=history] .grip{display:none}\n#shiyu .veil[data-type=history]{flex-direction:row;justify-content:flex-start}\n#shiyu .veil[data-type=history] .sheet{width:min(89%,350px);border-radius:0 22px 22px 0;max-height:100%;height:100%;padding:calc(10px + env(safe-area-inset-top)) 14px max(20px,env(safe-area-inset-bottom));animation:openhistory .21s ease-out}\n@keyframes openhistory{from{transform:translateX(-96%)}to{transform:none}}\n#shiyu .newchat{min-height:47px;border:1px solid var(--edge);border-radius:23px;display:flex;width:100%;font-weight:var(--weight);margin:10px 0 16px;font-size:15px}\n#shiyu .thread{display:flex;align-items:center;padding:4px 3px 4px 11px;border-radius:16px;margin-bottom:3px}\n#shiyu .thread.current{background:var(--pale)}\n#shiyu .threadopen{display:flex;gap:10px;text-align:left;flex:1;justify-content:flex-start;min-height:62px}\n#shiyu .threadopen span:not(.ico){min-width:0;display:grid;gap:4px}\n#shiyu .threadopen b{font-size:15px;font-weight:var(--weight)}\n#shiyu .threadopen small{font-size:12px}\n#shiyu .thread .hit .ico{font-size:16px}\n#shiyu .surveybar{flex:none;min-width:0;display:flex;align-items:center;background:#f3f4f6;border-radius:22px;margin:4px 15px;z-index:2}\n#shiyu .survey{display:flex;gap:9px;flex:1;justify-content:flex-start;padding:0 13px 0 16px;min-height:44px;font-size:14px;font-weight:540}\n#shiyu .survey .ico,#shiyu .surveybar .hit .ico{font-size:17px}\n#shiyu .surveybar .hit{width:44px;height:44px}\n#shiyu .sheet p{color:#434447}\n#shiyu .sheet p.small{color:var(--soft);font-size:13.5px}\n#shiyu .sheet .footlink button{color:var(--ink)}\n#shiyu .sheet .stitle .hit{width:44px}\n#shiyu .sheet label.r{display:grid;grid-template-columns:5.5em 1fr 54px;gap:7px}\n#shiyu .sheet label.r input{width:100%;min-width:0;margin:0}\n#shiyu .sheet label.r small{text-align:right}\n#shiyu .toast{z-index:15;bottom:calc(16px + env(safe-area-inset-bottom));pointer-events:none}\n@media(max-width:360px){#shiyu{--thumb:46px}#shiyu .bar{padding-inline:9px}#shiyu .bar strong{font-size:14px}#shiyu .workline{gap:9px}#shiyu .sheet label.r{grid-template-columns:5em 1fr 50px}#shiyu .tc b{font-size:15px}#shiyu .welcome h1{font-size:19px}#shiyu .taskitem{padding:9px;gap:8px}#shiyu .sheet{padding-inline:14px}}\n@media(max-height:520px){#shiyu .bar{padding-block:4px}#shiyu .welcome{padding-top:0}#shiyu .welcome>p{margin:4px 0 8px}#shiyu .taskitem{padding-block:6px;min-height:55px}#shiyu .compose{padding-block:7px}#shiyu .dock{padding-block:5px}}\n@media(prefers-reduced-motion:reduce){#shiyu .veil[data-type=history] .sheet{animation:none}}\n\n#shiyu .turn:last-child{min-height:var(--turn-h,420px)}\n#shiyu .workline .visual img{background:#f4f4f5}\n#shiyu .shelf .workline{grid-template-columns:var(--thumb) minmax(0,1fr) 16px}\n#shiyu .sheet .major[disabled]{opacity:.44}\n#shiyu .sheet .opt{min-height:48px}\n#shiyu .compose .actions button.help{min-height:44px}\n#shiyu .sheet .sourceactions .outline{color:var(--ink)}\n#shiyu .sheet .sourceactions .solid{color:#fff}\n#shiyu .taskitem[data-do=\"start:0\"] .ico,#shiyu .taskitem[data-do=\"start:1\"] .ico{flex:none}\n#shiyu .realtext:focus-visible{outline:none}\n#shiyu .bar strong{max-width:100%}\n@media(max-width:345px){#shiyu .bar{grid-template-columns:58px minmax(0,1fr) 90px}#shiyu .bar strong{text-align:left}}\n\n\n#shiyu{--paper:#fff;--fog:#f4f5f7;--edge:#e7e8eb;--dim:#65666c;--blue:#174db4}\n#shiyu .bar,#shiyu .dock,#shiyu .sheet{background:#fff}\n#shiyu .bar,#shiyu .dock{position:relative;z-index:2}\n#shiyu .bar::after,#shiyu .dock::before{display:none;content:none}\n#shiyu .scroll{position:relative;isolation:isolate;z-index:0;overflow-x:hidden}\n#shiyu .veil{isolation:isolate;z-index:20}\n#shiyu .veil .outside,#shiyu .veil .outside:active{z-index:0;transform:none;opacity:1}\n#shiyu .veil .sheet{z-index:1;min-height:0;overflow-x:hidden;overscroll-behavior:contain}\n#shiyu .sheet .statusnote{position:relative;border-radius:12px;background:var(--fog);padding:10px 14px;font-size:14px;line-height:1.5;margin-top:8px;color:var(--ink);text-align:center}\n#shiyu .toast{z-index:21;bottom:auto;top:calc(env(safe-area-inset-top) + 10px);background:#29292c;padding:10px 16px}\n#shiyu .surveybar{z-index:1;background:var(--fog);margin:5px 14px 0}\n#shiyu .surveybar .survey{min-height:44px}\n#shiyu .veil .rise{animation:sheetlift .18s ease-out}\n@keyframes sheetlift{from{transform:translateY(5px)}to{transform:none}}\n#shiyu .blip{animation:none}\n#shiyu .sheet .stitle{margin-right:0;gap:4px}\n#shiyu .sheet .stitle strong{overflow-wrap:anywhere;line-height:1.42}\n#shiyu .sheet .stitle .hit{color:#4b4d51;background:transparent;border:0}\n#shiyu .sheet .modehint{font-size:12px;margin:7px 0 1px;text-align:center;color:var(--dim)}\n#shiyu .sheet .threadopen{width:100%;padding:8px;border-radius:13px}\n#shiyu .threadopen.current{background:var(--fog)}\n#shiyu .sheet .pastbody{user-select:text;pointer-events:none}\n#shiyu .savedpage{padding:10px 0;border-bottom:1px solid var(--edge)}\n#shiyu .sheet .savedpage p{margin:4px 0;font-size:14px}\n#shiyu .compose .actions .help{flex:1;min-width:0;white-space:normal;color:var(--dim);padding-inline:3px;font-size:13px;line-height:1.36}\n#shiyu .compose .actions .jump{position:static;top:auto;left:auto;flex-shrink:0;box-shadow:none;border:0;color:#3f4145;background:#f3f3f5}\n#shiyu .compose .prompt,#shiyu .compose .realtext{font-size:max(16px,calc(var(--s) - .5px));line-height:1.52;min-height:28px;max-height:none;padding:0 6px;text-align:left;white-space:pre-wrap;word-break:break-word}\n#shiyu .realtext.measure{position:absolute;left:0;top:0;pointer-events:none;visibility:hidden;height:auto;max-height:none;line-height:1.52;white-space:pre-wrap;word-break:break-word;padding:0 6px;z-index:-1}\n#shiyu .compose .actions .circle,#shiyu .inlinetools .circle{width:44px;height:44px}\n#shiyu .compose .actions .circle .ico{font-size:20px}\n#shiyu .feed.empty{justify-content:center;padding-block:16px}\n#shiyu .welcome{padding:0}\n#shiyu .welcome h1{font-size:22px;line-height:1.4;font-weight:600}\n#shiyu .welcome>p{color:var(--dim);font-size:14px;line-height:1.55;margin:7px 0 20px}\n#shiyu .tasks .taskitem{border:1px solid var(--edge);background:#fff;gap:10px;min-height:72px}\n#shiyu .tasks .taskitem[aria-pressed=true]{background:var(--fog);border-color:var(--fog)}\n#shiyu .pasttask .pick{border:0}\n#shiyu .pasttask .pick .ico{font-size:18px;color:var(--dim)}\n#shiyu .customline{border-top:1px solid var(--edge);padding:2px 0 8px}\n#shiyu .otherlabel{width:100%;min-height:44px;justify-content:flex-start;font-size:calc(var(--s) - .5px);font-weight:480}\n#shiyu .fillbox{border:1px solid #e9eaec;background:var(--fog);border-radius:15px;padding:0 12px;margin-bottom:2px}\n#shiyu .fillfield{display:block;width:100%;padding:11px 0;text-align:left;white-space:normal;min-height:46px;font-size:15px;line-height:1.56;color:#72747b}\n#shiyu .hastext .fillfield{color:var(--ink);padding-bottom:0}\n#shiyu .inlinetools{margin:3px -5px 7px 0}\n#shiyu .inlinetools .plain{font-size:14px;color:var(--dim);padding-inline:0;min-height:44px}\n#shiyu .map{font-size:var(--s);padding:14px 15px;background:var(--fog)}\n#shiyu .map dl>div{grid-template-columns:3.25em minmax(0,1fr);gap:6px}\n#shiyu .map dt{font-size:14px;font-weight:500;color:#64676d}\n#shiyu .map dd,#shiyu .prose.ack{font-size:calc(var(--s) - .5px);line-height:1.58}\n#shiyu .doclink{display:flex;justify-content:flex-start;width:100%;padding:14px;gap:12px;min-height:84px;border:1px solid #e3e4e7;background:#fff;border-radius:18px;text-align:left;margin:14px 0 5px;box-shadow:var(--plate)}\n#shiyu .doclabel{display:grid;gap:4px;flex:1;min-width:0}\n#shiyu .doclabel b{font-size:15px;font-weight:580;word-break:break-word}\n#shiyu .doclabel small{font-size:13px;color:var(--dim)}\n#shiyu .docicon{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;background:#fdf1ef;color:#b93f31;border-radius:11px;width:44px;height:52px;flex:none;font-size:10px;font-weight:650;letter-spacing:.01em}\n#shiyu .docicon .ico{font-size:23px}\n#shiyu .doclink>.ico{color:var(--dim);font-size:16px}\n#shiyu .veil[data-type=doc] .sheet{display:flex;flex-direction:column;overflow:hidden;padding-inline:0;max-height:calc(100% - env(safe-area-inset-top) - 16px);height:94%}\n#shiyu .veil[data-type=doc] .stitle{margin:0 12px 7px 18px;flex:none}\n#shiyu .veil[data-type=doc] .stitle strong{font-size:16px}\n#shiyu .pages{min-height:0;flex:1;background:#f1f2f4;overflow:auto;overscroll-behavior:contain;padding:14px;scrollbar-width:thin}\n#shiyu .slide{padding:24px 20px 19px;background:#fff;color:var(--ink);border:1px solid var(--edge);border-radius:6px;box-shadow:0 2px 6px #00000005;margin-bottom:14px}\n#shiyu .slide:last-child{margin-bottom:0}\n#shiyu .slidetop{display:flex;justify-content:space-between;border-bottom:1px solid var(--edge);padding-bottom:13px;color:var(--dim);font-size:12px}\n#shiyu .slide h2{font-size:21px;line-height:1.34;margin:18px 0 20px;font-weight:620;letter-spacing:0}\n#shiyu .slide .casecaption{display:grid;gap:2px;line-height:1.4}\n#shiyu .slide .casecaption b{font-size:16px;font-weight:600}\n#shiyu .slide small{font-size:13px;color:var(--dim)}\n#shiyu .slide p{font-size:15px;line-height:1.62;margin:8px 0 12px;color:#323438}\n#shiyu .slide h4{font-size:13px;color:var(--dim);padding-top:16px;margin:16px 0 0;border-top:1px solid var(--edge);font-weight:550}\n#shiyu .slide a{display:flex;align-items:center;gap:5px;min-height:44px;font-size:13px;color:var(--blue);word-break:break-word}\n#shiyu .slide a .ico{font-size:14px}\n#shiyu .docbar{flex:none;padding:0 18px}\n#shiyu .qfoot{display:flex;gap:10px;padding-top:18px}\n#shiyu .qfoot .major{flex:1;min-width:0;margin:0}\n#shiyu .qfoot .backq{border-color:#d9dbdf;background:#fff;color:#252528}\n#shiyu .sheet p.question{font-size:17px;color:var(--ink);font-weight:500;margin:15px 0}\n#shiyu .sheet .opt{text-align:left;padding-block:10px}\n#shiyu .veil[data-type=review] .seg button{min-height:44px}\n#shiyu .veil[data-type=invite] .plain{display:flex;justify-content:center;width:100%;padding:7px 0;min-height:44px;font-size:14px}\n#shiyu .feed{padding-inline:clamp(12px,var(--g),5vw)}\n#shiyu.shortscreen .bar{padding-block:3px}\n#shiyu.shortscreen .compose{padding-block:6px}\n#shiyu.shortscreen .dock{padding-block:4px}\n#shiyu.shortscreen .tasks .taskitem{min-height:56px;padding-block:6px}\n#shiyu.shortscreen .welcome>p{margin:3px 0 8px}\n#shiyu.shortscreen .feed.empty{padding-block:4px}\n@media(max-width:360px){#shiyu .tasks .taskitem{padding:9px;gap:7px}#shiyu .compose .actions .help{font-size:12px}#shiyu .slide{padding-inline:16px}#shiyu .map{padding-inline:12px}#shiyu .doclink{gap:8px;padding:11px}#shiyu .choicebtn,#shiyu .otherlabel{font-size:15px}}\n@media(prefers-reduced-motion:reduce){#shiyu .veil .rise{animation:none}}\n\n#shiyu .map dl{margin:0;gap:10px}\n#shiyu .map dl>div{grid-template-columns:4em minmax(0,1fr);gap:8px}\n#shiyu .map dt{color:#4c4c53;font-weight:560}\n#shiyu .map{border-radius:16px;padding:14px}\n#shiyu .bar strong{white-space:nowrap}\n#shiyu .feed.empty .tc small{white-space:normal}\n#shiyu .sheet .docbar .major{margin-bottom:0}\n#shiyu .sheet .stitle .hit>.ico{font-size:20px}\n#shiyu .compose .realtext.longtext{overscroll-behavior:contain}\n\n#shiyu .map dl>div{grid-template-columns:4.5em minmax(0,1fr);gap:6px}\n#shiyu .sheet .threadopen .ico{flex:none}\n#shiyu .veil[data-type=doc] .pages a{text-decoration:none}\n#shiyu .compose .actions{gap:4px}\n#shiyu .dock .prompt{color:#68696f}\n#shiyu .sheet .r{border-color:var(--edge)}\n\n#shiyu .ask .otherlabel{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:45px}\n#shiyu .ask .otherlabel small{color:var(--dim);font-size:12px;line-height:1.4;letter-spacing:0;font-weight:400}\n#shiyu .ask .fillbox{overflow:hidden;border-radius:13px;margin:0 0 6px}\n#shiyu .ask .fillfield{min-height:42px;padding:8px 0;cursor:pointer;transition:color .18s ease}\n#shiyu .ask .fillfield:active,#shiyu .compose button:active{opacity:.9;transform:none}\n#shiyu .customline{padding-bottom:6px}\n#shiyu .fillbox.hastext .fillfield{padding-top:10px;padding-bottom:0}\n#shiyu .customline:last-child .fillbox{margin-bottom:1px}\n#shiyu .ask .inlinetools{margin:4px -5px 7px 0}\n#shiyu .feed.empty{justify-content:flex-start}\n#shiyu .feed.empty .welcome{margin:auto 0}\n#shiyu .feed .me{animation:none}\n#shiyu .feed .part.blip{animation:arrive .22s cubic-bezier(.21,.66,.32,1)}\n#shiyu .veil .rise{animation:arrive .19s ease-out}\n@keyframes arrive{from{transform:translateY(5px)}to{transform:translateY(0)}}\n#shiyu .map dl>div{grid-template-columns:5em minmax(0,1fr);gap:6px}\n#shiyu .sessionplan{margin:13px 0 8px}\n#shiyu .sessionplan b{display:block;font-size:16px;font-weight:560;margin-bottom:8px}\n#shiyu .sessionplan>div{display:flex;align-items:baseline;gap:19px;font-variant-numeric:tabular-nums;font-size:15px}\n#shiyu .sessionplan small{color:var(--dim);font-size:12px;margin-left:4px}\n#shiyu .sessionplan span:nth-child(2){color:var(--dim)}\n#shiyu .mobileicon{background:#edf2fc;color:var(--blue)}\n#shiyu .veil[data-type=booking] .sheet{padding:0 0 max(18px,env(safe-area-inset-bottom));max-height:calc(100% - env(safe-area-inset-top) - 10px)}\n#shiyu .veil[data-type=booking] .stitle{background:#fff;position:sticky;top:0;padding:6px 12px 6px 20px;border-bottom:1px solid var(--edge);z-index:1}\n#shiyu .veil[data-type=booking] .stitle strong{font-size:16px}\n#shiyu .veil[data-type=booking] .grip{display:none}\n#shiyu .booking{padding:22px 20px 0}\n#shiyu .booking .bookhero{padding:18px 18px 17px;background:#f2f4f8;border-radius:18px;margin-bottom:21px}\n#shiyu .booking .bookhero small{font-size:13px;color:#565f70;font-weight:500}\n#shiyu .booking .bookhero h2{font-size:24px;font-weight:610;letter-spacing:0;line-height:1.4;margin:5px 0}\n#shiyu .booking .bookhero p{margin:0;font-size:14px;color:#50545a}\n#shiyu .booking h3,#shiyu .booking .bookheading b{font-size:16px;font-weight:550;margin:0}\n#shiyu .booking .times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 18px}\n#shiyu .booking .times button{border-radius:14px;padding:10px 0;display:flex;flex-direction:column;gap:2px;font-size:17px;font-weight:560;font-variant-numeric:tabular-nums;border:1px solid #dcdfe3}\n#shiyu .booking .times button small{font-size:12px;color:var(--dim);font-weight:400}\n#shiyu .booking .times button[disabled]{color:#7c8087;opacity:1;background:#f5f5f6;border-color:transparent}\n#shiyu .booking .times button[aria-pressed=true]{background:#eef3fc;color:#1748aa;border-color:#1748aa}\n#shiyu .booking .times button[aria-pressed=true] small{color:inherit}\n#shiyu .bookheading{display:flex;justify-content:space-between;align-items:center;min-height:38px;margin-bottom:4px;gap:4px}\n#shiyu .bookheading small,#shiyu .booking .demoflag{font-size:12px;color:var(--dim)}\n#shiyu .booking .addnote{min-height:46px;font-weight:510;font-size:15px}\n#shiyu .booking .addnote .ico{font-size:17px}\n#shiyu .booking .sampleline{display:block;min-height:48px;padding:10px 13px;line-height:1.6;background:#f4f5f6;border-radius:13px;width:100%;text-align:left;font-size:16px}\n#shiyu .booking .sampleline:active{opacity:1;transform:none}\n#shiyu .booking .sampleline:not(.written)>span{display:none}\n#shiyu .booking .cleartext{font-size:14px;color:var(--dim);min-height:44px}\n#shiyu .booking .demoflag{text-align:center;line-height:1.45;margin-top:10px}\n#shiyu .booking .bookstatus{font-size:14px;margin:12px 0 0;text-align:center;color:var(--blue)}\n#shiyu .booking .bookstatus:empty{display:none}\n#shiyu .booking .major{margin-top:17px}\n#shiyu .booking .notearea{position:relative}\n#shiyu .booking.revisedbook .notearea .cleartext{position:absolute;right:2px;bottom:-43px}\n#shiyu .booking.revisedbook .notearea{margin-bottom:34px}\n#shiyu .booking.revisedbook .bookstatus{margin-top:46px}\n#shiyu .booking.revisedbook .sampleline.written>span{display:block;animation:arrive .19s ease-out}\n#shiyu .sheet .stitle{margin-right:0}\n@media(max-width:355px){#shiyu .map dl>div{grid-template-columns:4.6em minmax(0,1fr)}#shiyu .map dt{font-size:13.5px}#shiyu .booking{padding:16px 14px 0}#shiyu .booking .bookhero{padding:15px}#shiyu .booking .bookhero p{font-size:13px}}\n@media(prefers-reduced-motion:reduce){#shiyu .feed .part.blip,#shiyu .veil .rise,#shiyu .booking.revisedbook .sampleline.written>span{animation:none}}\n\n#shiyu .veil[data-type=booking] .sheet{height:min(690px,96%);overflow-anchor:none}\n#shiyu .veil[data-type=review] .sheet{height:min(508px,94%);display:flex;flex-direction:column;overflow-anchor:none}\n#shiyu .veil[data-type=review] .sheet>*{flex-shrink:0}\n#shiyu .veil[data-type=review] .sheet .qfoot{margin-top:auto;padding-top:14px}\n#shiyu .veil[data-type=booking] .booking .times button{align-items:center}\n#shiyu .booking .bookstatus{min-height:22px}\n#shiyu .veil .sheet,#shiyu .feed,#shiyu .ask{backdrop-filter:none;-webkit-backdrop-filter:none}\n\n\n#shiyu .feed.empty{display:block;min-height:100%;padding-top:clamp(40px,12svh,112px);padding-bottom:16px}\n#shiyu .feed.empty .welcome{margin:0;flex:none}\n#shiyu .welcome h1{letter-spacing:-.015em;font-weight:600}\n#shiyu .welcome>p{margin:6px 0 18px;font-size:13.5px}\n#shiyu .taskitem .tc{min-width:0}\n#shiyu .tasks .taskitem{padding:12px;min-height:74px}\n#shiyu button:active,#shiyu .tasks .taskitem:active,#shiyu .compose button:active,#shiyu .ask .fillfield:active{transform:none;opacity:1}\n#shiyu .tasks .taskitem,#shiyu .pick,#shiyu .taskitem .pick .ico{transition:background-color .16s ease,border-color .16s ease,color .16s ease,opacity .16s ease}\n#shiyu .taskitem[aria-pressed=false] .pick .ico{opacity:0}\n#shiyu .taskitem[aria-pressed=true] .pick{background:#232427;color:white}\n#shiyu .writebox{position:relative;min-height:28px;overflow:hidden;overflow-anchor:none;display:block}\n#shiyu .writebox .fromword{position:absolute;left:0;width:100%;pointer-events:none;color:#71737a;font-size:max(16px,calc(var(--s) - .5px));line-height:1.52;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;padding:0 6px}\n#shiyu .compose{position:relative;overflow:hidden;min-width:0}\n#shiyu .compose .actions{height:44px;flex:0 0 44px;overflow:visible;margin-top:7px}\n#shiyu .compose .actions>button:not(.help){flex-shrink:0}\n#shiyu .compose .actions .help{font-weight:400;min-width:0;white-space:normal}\n#shiyu .compose .realtext{margin:0;overscroll-behavior:contain;-webkit-text-size-adjust:100%;overflow-wrap:anywhere}\n#shiyu .compose .realtext.measure{height:auto;max-height:none;pointer-events:none;overflow:visible}\n#shiyu .bar strong{display:flex;justify-content:center;min-width:0}\n#shiyu .bar .vselect{font-size:15px;font-weight:540;height:44px;gap:3px;min-width:0;color:#252629;letter-spacing:-.015em;line-height:1.2}\n#shiyu .bar .vselect .ico{font-size:15px;color:#686971;flex:none}\n#shiyu .veil[data-type=menu] .sheet{width:min(296px,100%)}\n#shiyu .sheet .modehint{font-size:13px;color:#63676e;margin:8px 0;text-align:left;padding-inline:4px}\n#shiyu .sheet .seg button{font-size:14px;letter-spacing:0}\n#shiyu .feed .micro{margin:12px 0 7px;line-height:1.5}\n#shiyu .microlabel{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:#444850;padding-bottom:6px}\n#shiyu .microlabel small{font-size:12px;color:#70727a;flex:none}\n#shiyu .microchoices{display:flex;gap:7px;justify-content:flex-start}\n#shiyu .tinyopt{min-height:44px;flex:1 1 0;color:#30343a;white-space:normal;border:1px solid #dedfe4;border-radius:22px;font-size:14px;min-width:0;transition:background-color .16s,border-color .16s}\n#shiyu .tinyopt[disabled]{color:#777980;opacity:1;border-color:#ececef}\n#shiyu .tinyopt[aria-pressed=true]{background:#edf3ff;border-color:#bfd1f9;color:#194795;font-weight:520}\n#shiyu .booking.revisedbook .notearea{margin-bottom:0}\n#shiyu .booking.revisedbook .bookheading{min-height:44px}\n#shiyu .booking.revisedbook .bookheading .cleartext{color:#214f9b;font-size:14px;padding:0 3px}\n#shiyu .booking.revisedbook .bookstatus,#shiyu .booking.firstbook .bookstatus{margin-top:5px;display:block;min-height:23px}\n#shiyu .booking .major{margin-top:7px}\n#shiyu .veil[data-type=review] .sheet{height:min(314px,96%)}\n#shiyu .veil[data-type=review] .question{min-height:56px;margin:8px 0}\n#shiyu .veil[data-type=review] .qfoot{margin-top:auto;padding-top:10px}\n#shiyu .veil .sheet .seg{margin-top:5px}\n#shiyu .sheet .statusnote{line-height:1.5}\n#shiyu .part[data-row=waiting]{min-height:40px}\n#shiyu .circle:active,#shiyu .bar button:active,#shiyu .doclink:active{opacity:.83}\n#shiyu .feed .part.blip{animation:syenter .23s cubic-bezier(.2,.65,.3,1)}\n@keyframes syenter{from{opacity:.28;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}\n@media(max-height:670px){#shiyu .feed.empty{padding-top:40px}}\n@media(max-height:540px){#shiyu .feed.empty{padding-top:8px}}\n#shiyu.shortscreen .feed.empty{padding-top:6px}\n#shiyu.shortscreen .tasks .taskitem{min-height:56px;padding-block:7px}\n#shiyu.shortscreen .welcome h1{font-size:19px}\n#shiyu.shortscreen .welcome>p{margin:4px 0 10px}\n#shiyu.shortscreen .dock .compose{padding-top:8px;padding-bottom:6px}\n#shiyu.shortscreen .bar{padding-block:2px}\n#shiyu.shortscreen .compose .actions{margin-top:3px}\n#shiyu.shortscreen .scroll{scroll-padding-bottom:5px}\n@media(max-width:365px){\n #shiyu .bar{grid-template-columns:65px minmax(0,1fr) 90px}\n #shiyu .bar .vselect{font-size:14px}\n #shiyu .welcome>p{font-size:13px}\n #shiyu .tinyopt{font-size:13px}\n #shiyu .tasks .taskitem{padding-inline:9px}\n}\n@media(prefers-reduced-motion:reduce){#shiyu .feed .part.blip,#shiyu .sheet.rise{animation:none}#shiyu .taskitem,#shiyu button,#shiyu .tinyopt,#shiyu .pick,#shiyu .pick .ico{transition:none}}\n\n#shiyu{--dim:#676a71;--ink:#232428;--fog:#f5f6f7;--edge:#e8e9eb}\n#shiyu .planintro{font-weight:var(--weight);font-size:var(--s);color:var(--ink);line-height:1.55;margin:4px 0 8px}\n#shiyu .listintro,#shiyu .delivery{font-size:calc(var(--s) - .5px);color:var(--ink);line-height:1.55;margin:10px 0 7px}\n#shiyu .map dt{line-height:1.55;color:#50545c;font-weight:550;font-size:14px}\n#shiyu .map dd{color:var(--ink);font-weight:400}\n#shiyu .map dl>div{grid-template-columns:4.55em minmax(0,1fr);gap:8px}\n#shiyu .map dl{gap:9px}\n#shiyu .tc small,#shiyu .ask>p,#shiyu .loading,#shiyu .sources,#shiyu .sheet .stitle .ico,#shiyu .compose .actions .help{color:var(--dim)}\n#shiyu .ask .otherlabel,#shiyu .choicebtn{color:var(--ink);font-weight:480}\n#shiyu .ask .choicebtn .ico{color:#72757c;opacity:1}\n#shiyu .fillfield[aria-expanded=false],#shiyu .booking.revisedbook .sampleline:not(.written)::before{color:#696d74;font-size:15px;font-weight:400}\n#shiyu .booking.revisedbook .sampleline:not(.written)::before{content:\"点击填入…\"}\n#shiyu .booking .sampleline{justify-content:flex-start}\n#shiyu .ask .fillbox{border-color:#edeef0}\n#shiyu .ask .fillfield{min-height:45px}\n#shiyu .compose .realtext::placeholder{color:#6c7077;opacity:1}\n#shiyu .compose .realtext,#shiyu .compose .prompt,#shiyu .sheet,#shiyu .pages,#shiyu .scroll{scrollbar-width:none;-ms-overflow-style:none}\n#shiyu .compose textarea::-webkit-scrollbar,#shiyu .compose .prompt::-webkit-scrollbar,#shiyu .sheet::-webkit-scrollbar,#shiyu .pages::-webkit-scrollbar,#shiyu .scroll::-webkit-scrollbar{display:none;width:0;height:0}\n#shiyu .compose textarea::-webkit-scrollbar-button{display:none;height:0;width:0}\n#shiyu .fromword{overflow:hidden;max-height:100%}\n#shiyu .compose .realtext:focus{outline:none}\n#shiyu .seg button{font-size:14px}\n#shiyu .microlabel span{font-weight:500}\n#shiyu .microlabel small{color:#666a71}\n#shiyu .tinyopt[disabled]:not([aria-pressed=true]){color:#696b70;background:#fafafa}\n#shiyu .microchoices .tinyopt{border-color:#e0e2e6}\n#shiyu .microchoices .tinyopt[aria-pressed=true]{border-color:#bdd2f6}\n#shiyu .bar strong .vselect .ico{font-size:15px}\n#shiyu .sheet .statusnote{margin-top:6px}\n#shiyu .surveybar{overflow:hidden}\n#shiyu .writebox textarea{scroll-margin:0}\n\n#shiyu{--blue:#176ce2;--glyph-sm:16px;--glyph-tool:19px;--glyph-nav:21px}\n#shiyu .sourceslist a.site,#shiyu .sheet .web,#shiyu .veil[data-type=doc] .pages .slide a{color:var(--blue);font-weight:480;text-decoration:none;text-underline-offset:3px}\n#shiyu .sourceslist a.site,#shiyu .veil[data-type=doc] .slide a{display:inline-flex;gap:6px;align-items:center;justify-content:flex-start;font-size:14px;min-height:44px;width:fit-content}\n#shiyu .sourceslist a.site span,#shiyu .sheet .web,#shiyu .veil[data-type=doc] .pages .slide a span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:#176ce27a}\n#shiyu .sourceslist a.site:active,#shiyu .veil .sheet a.web:active,#shiyu .veil[data-type=doc] .pages .slide a:active{color:#0e52b4}\n#shiyu .site .ico,#shiyu .slide a .ico{font-size:15px;color:inherit}\n#shiyu .sourceactions .capsule.solid{background:var(--ink);color:white;text-decoration:none}\n#shiyu .sheet .doclink>.ico,#shiyu .doclink>.ico,#shiyu .workline>.ico,#shiyu .shelfbtn>.ico,#shiyu .fold>.ico,#shiyu .sources>.ico,#shiyu .sheet .r>.ico:last-child,#shiyu .ask .choicebtn>.ico,#shiyu .thread .hit .ico,#shiyu .bar strong .vselect .ico{color:var(--icon);opacity:1;font-size:var(--glyph-sm)}\n#shiyu .bar .hit .ico,#shiyu .bar .navpair .hit .ico,#shiyu .bar .hit:first-child .ico{font-size:var(--glyph-nav);color:#35383d;--w:2}\n#shiyu .tool .hit .ico,#shiyu .sheet .r>.ico:first-child,#shiyu .sheet .stitle .hit>.ico,#shiyu .sheet .threadopen>.ico,#shiyu .surveybar .ico,#shiyu .topicico .ico{font-size:var(--glyph-tool);color:var(--icon)}\n#shiyu .tool .hit[aria-pressed=true] .ico,#shiyu .taskitem[aria-pressed=true] .topicico .ico{color:#36393f}\n#shiyu .taskitem .pick .ico{font-size:13px}\n#shiyu .booking .bookstatus{color:#4b5058}\n#shiyu .booking .times button[aria-pressed=true]{color:#1755b7;background:#eff5ff;border-color:#80aaee}\n#shiyu .doclink:active,#shiyu .sheet .r:active,#shiyu .workline:active,#shiyu .choicebtn:active,#shiyu .sources:active{background-color:#f2f4f7;opacity:1;transform:none}\n#shiyu .realtext,#shiyu .writebox,#shiyu .surveybar{overflow-anchor:none}\n#shiyu .sourceslist small{font-size:12px;color:var(--dim)}\n#shiyu button:focus-visible,#shiyu a:focus-visible{outline:2px solid #176ce2;outline-offset:2px}\n@media(hover:hover){#shiyu .workline:hover,#shiyu .doclink:hover,#shiyu .sheet .r:hover,#shiyu .choicebtn:hover{background-color:#f5f6f8}#shiyu .sourceslist a.site:hover span,#shiyu .veil[data-type=doc] .slide a:hover span{text-decoration-color:currentColor}}\n\n\n#shiyu{--active9:#eaf3ff;--selink9:#1559ae;--selborder9:#bad6f7;--blue:#1568ce}\n#shiyu ::selection,#shiyu textarea::selection,#shiyu input::selection{background:#cde6ff;color:#162f4a;text-shadow:none}\n#shiyu :is(input,textarea){caret-color:#1c71d6}\n#shiyu .tasks .taskitem[aria-pressed=true],#shiyu .assigned.current{background:#f1f7ff;border-color:#d3e6fd}\n#shiyu .tasks .taskitem[aria-pressed=true] .pick{background:#2874d5;border-color:#2874d5;color:#fff}\n#shiyu .tasks .taskitem[aria-pressed=true] .topicico .ico,#shiyu .tool .hit[aria-pressed=true] .ico{color:var(--blue)}\n#shiyu .taskitem .tc small,#shiyu .assigned .tc small{font-size:13.5px;line-height:1.5;color:#59616b}\n#shiyu .sheet .seg button.on,#shiyu .feed .tinyopt[aria-pressed=true],#shiyu .rate9[aria-pressed=true]{background:var(--active9);color:var(--selink9);border:1px solid var(--selborder9);box-shadow:none;font-weight:600}\n#shiyu .sheet .seg button{border:1px solid transparent}\n#shiyu .tool .hit[aria-pressed=true],#shiyu .thread.current{background:#f1f7fe}\n#shiyu .part[data-row=ack] .planintro,#shiyu .compare9 .planintro{margin:4px 0 7px;font-weight:600}\n#shiyu .plan9{margin:0;padding:0;font:400 calc(var(--s) - .5px)/1.58 -apple-system,BlinkMacSystemFont,\"PingFang SC\",\"Microsoft YaHei\",sans-serif;color:#26282c;letter-spacing:.005em;text-align:left}\n#shiyu .plan9 strong{font-weight:600;color:inherit}\n#shiyu .steps9{list-style:none;display:grid;gap:7px}\n#shiyu .steps9 li{position:relative;margin:0;padding:0 0 0 17px}\n#shiyu .steps9 li:before{content:\"\";position:absolute;border-radius:100%;width:5px;height:5px;left:2px;top:.63em;background:#75808e}\n#shiyu .compare9{padding:0 0 14px}\n#shiyu .compare9 .planintro{font-size:15px}\n#shiyu .compare9 h3{border-top:1px solid var(--edge);padding:15px 0 4px;margin:16px 0 0;color:var(--selink9);font-size:14px;font-weight:550}\n#shiyu .compare9 .small{margin-top:0}\n#shiyu .feed .micro{border-top:1px solid var(--edge);margin:15px 0 0;padding-top:12px}\n#shiyu .roundlist{display:grid;gap:10px}\n#shiyu .roundlist .assigned{width:100%;border:1px solid var(--edge);border-radius:18px;display:grid;grid-template-columns:28px 1fr;gap:5px 10px;align-items:center;position:relative;padding:14px 12px;min-height:78px;text-align:left}\n#shiyu .assigned .cnt{font-size:14px;font-weight:560;color:#616873;font-variant-numeric:tabular-nums;text-align:center}\n#shiyu .assigned .tc{display:grid;gap:4px}\n#shiyu .assigned .tc b{font-size:16px;line-height:1.4}\n#shiyu .assigned .state{font-size:12px;color:#697381;position:absolute;right:15px;top:14px;line-height:22px}\n#shiyu .assigned.current .cnt,#shiyu .roundlist button.assigned .state{color:var(--selink9)}\n#shiyu .feed.empty .welcome{padding-top:clamp(4px,5vh,52px)}\n#shiyu .veil[data-type=invite]{background:#fff;z-index:35;display:flex;justify-content:stretch}\n#shiyu .veil[data-type=invite] .sheet.enter9{height:100%;max-height:100%;background:#fff;box-shadow:none;border-radius:0;display:flex;flex-direction:column;padding:calc(24px + env(safe-area-inset-top)) 26px calc(18px + env(safe-area-inset-bottom));scroll-padding-block:18px}\n#shiyu .enter9 .inbody{max-width:372px;width:100%;flex-shrink:0;margin:auto}\n#shiyu .enter9 .inmark{display:flex;align-items:center;gap:9px;font-size:14px;line-height:1.5;color:#596474}\n#shiyu .enter9 .inmark .ico{color:var(--icon)}\n#shiyu .enter9 h1{font-size:26px;font-weight:620;line-height:1.34;letter-spacing:-.025em;margin:20px 0 10px}\n#shiyu .enter9 .inbody p{font-size:15px;line-height:1.7;color:#414953;margin:0}\n#shiyu .entryfields{margin:25px 0 23px}\n#shiyu .entryfields label{font-size:14px;color:#3f4550;font-weight:550}\n#shiyu .entryfields input[type=text]{font-size:17px;line-height:24px;height:52px;padding:12px 16px;border:1px solid #d9dee5;border-radius:15px;margin:8px 0 14px;background:#fafbfc;scroll-margin:18px;outline-offset:1px}\n#shiyu .entryfields input:focus{outline:2px solid #83b7f7}\n#shiyu .entryfields input::placeholder{font-size:15px;color:#747c87}\n#shiyu .entryfields .major{margin:0}\n#shiyu .enter9 .inbody p.inprivacy{font-size:13px;color:#636c78;line-height:1.65;margin-top:8px}\n#shiyu .enter9 .plain{color:#575d68;margin-top:12px}\n#shiyu.shortscreen .enter9 .inbody .inmark,#shiyu.shortscreen .enter9 .inbody h1{display:none}\n#shiyu.shortscreen .entryfields{margin-block:10px}\n#shiyu.shortscreen .veil[data-type=invite] .sheet{padding-block:12px}\n#shiyu .previewimg img{max-height:min(39vh,355px);width:auto;margin:auto;border-radius:14px}\n#shiyu .visual img{height:100%;width:100%;display:block;object-fit:cover}\n#shiyu .feed .doclink .docicon{border-radius:13px;flex:0 0 45px;height:50px;background:#f1f5fa;color:#435c77}\n#shiyu .learnings p{font-size:16px;margin:8px 0;line-height:1.6}\n#shiyu .learnings b{display:block;font-weight:560}\n#shiyu .veil[data-type=wall] .sheet{height:min(96%,824px);max-height:calc(100% - env(safe-area-inset-top) - 6px);display:flex;flex-direction:column;padding:6px 16px max(10px,env(safe-area-inset-bottom));overflow:hidden}\n#shiyu .veil[data-type=wall] :is(.grip,.stitle,.wfoot){flex:none}\n#shiyu .veil[data-type=wall] .stitle strong{font-size:16px}\n#shiyu .wallscroll{display:flex;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:6px 0}\n#shiyu .wallscroll .wall9{margin:auto;flex:none}\n#shiyu .wfoot{display:flex;gap:10px;align-items:center;padding-top:5px;border-top:1px solid var(--edge)}\n#shiyu .wfoot button.major{flex:1;background:#fff;color:#202832;border:none;min-height:44px;font-size:15px;margin:0}\n#shiyu .wfoot button.hit{color:var(--icon)}\n#shiyu .veil[data-type=review] .sheet{height:min(620px,96%);padding-top:7px;display:flex;overflow:hidden}\n#shiyu .veil[data-type=review] .sheet .scorelist{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}\n#shiyu .scoreline{padding:11px 1px 14px;border-bottom:1px solid var(--edge)}\n#shiyu .scoreline:last-child{border-bottom:none}\n#shiyu .scoreline p{margin:0 0 10px;line-height:1.5;font-size:15px;color:var(--ink)}\n#shiyu .scoreline .scale{font-size:12px;color:#646c78;margin-top:4px}\n#shiyu .scale9{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}\n#shiyu button.rate9{height:45px;background:#f5f6f8;border-radius:13px;font-weight:500;font-size:16px;border:1px solid transparent;color:#424952}\n#shiyu .qfoot{padding:10px 0 0}\n#shiyu .addstep{font-size:14px;font-weight:520;border-radius:24px;border:1px solid var(--edge);padding:0 16px;min-height:44px;margin:7px 7px 3px 0}\n#shiyu .addstep .ico{font-size:17px;color:var(--icon)}\n#shiyu .nchoice{display:flex;text-align:left;width:100%;min-height:51px;font-size:15px;justify-content:space-between;border-top:1px solid var(--edge);color:#2f3238}\n#shiyu .nchoice:last-child{justify-content:center;color:#676f78;font-size:14px}\n#shiyu .nchoice:not(:last-child)::after{content:'↵';font-size:18px;color:var(--icon)}\n#shiyu .sheet .major.back9{color:#212630;background:#fff;border-color:#d9dde3}\n#shiyu .prompt[data-do=\"review\"],#shiyu .prompt[data-do=\"openfinal\"],#shiyu .prompt[data-do^=\"file:\"],#shiyu .prompt[data-do=\"extra\"],#shiyu .prompt[data-do=\"second\"]{font-weight:550;color:var(--ink)}\n#shiyu .pastbody .savedpage{white-space:pre-line;line-height:1.62}\n@media(max-width:360px),(max-height:610px){#shiyu .feed.empty .welcome{padding-top:4px}#shiyu .enter9 h1{font-size:23px}#shiyu .scoreline{padding-block:8px}#shiyu .sheet .nchoice{min-height:46px}}\n\n#shiyu .wfoot .dl9{font-size:14px;font-weight:500;min-height:44px;padding:0 12px;gap:6px;color:#4e5b6a}\n#shiyu .wfoot .dl9 .ico{font-size:18px;color:var(--icon)}\n#shiyu .wfoot button.major{font-size:15px;color:var(--selink9);justify-content:flex-end;padding-right:12px}\n#shiyu .feed.empty .welcome{padding-top:0}\n#shiyu .veil .sheet .compare9 .plan9,#shiyu .feed .plan9{font-size:calc(var(--s) - .5px);line-height:1.58;letter-spacing:.005em;color:#26282c;margin:0}\n#shiyu .sheet .compare9 .planintro{font-size:var(--s);color:#26282c}\n#shiyu .veil[data-type=compare] .sheet{max-height:94%}\n#shiyu .feed .taskitem:focus-visible,#shiyu button:focus-visible{outline:2px solid #2679d5}\n#shiyu .feed.empty .tc small{white-space:normal;overflow:visible}\n#shiyu .part[data-row=ask]:empty{display:none}\n#shiyu .veil[data-type=wall] .sheet .wfoot .major{min-height:44px}\n#shiyu .veil[data-type=wall] .sheet .wfoot{padding-bottom:0}\n#shiyu .feed .micro .tinyopt[aria-pressed=true]{background:var(--active9);color:var(--selink9);border:1px solid var(--selborder9)}\n@media(min-height:700px){#shiyu .veil[data-type=wall] .sheet{height:min(95%,765px)}}\n@media(max-height:600px){#shiyu .veil[data-type=wall] .sheet .stitle{min-height:44px}#shiyu .veil[data-type=wall] .grip{display:none}}\n#shiyu .sheet .seg button.on{color:var(--selink9);background:#fff;border:1px solid var(--selborder9)}\n#shiyu .veil[data-type=invite] .entryfields .statusnote{margin:10px 0 0}\n#shiyu .veil[data-type=wall] .wall9 .chip9:disabled{opacity:.45}\n#shiyu .sheet .wexport img{max-width:100%}\n#shiyu .veil[data-type=wall] .sheet .wallscroll{scroll-padding:6px}\n","html,body{padding:0;margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#fff}\n#shiyu{box-sizing:border-box;max-width:none;min-height:0;height:100%;height:100dvh;width:100%;border:0;border-radius:0; padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}\n#shiyu .sheet{padding-bottom:max(22px,env(safe-area-inset-bottom))}\n@media(min-width:700px) and (min-height:611px){body{background:#f5f5f6;display:grid;place-items:center}#shiyu{max-width:402px;height:min(874px,100dvh);border-radius:24px;box-shadow:0 12px 60px #0001}}\n@media(max-height:510px) and (orientation:landscape){#shiyu{max-width:none;height:100dvh;border-radius:0}#shiyu .bar{padding-block:0}#shiyu .compose .prompt{max-height:48px}}\n"],"\u003cheader class=\"bar\">\u003cbutton class=\"hit history\" data-do=\"history\" aria-label=\"历史对话\">\u003c/button>\u003cstrong>\u003c/strong>\u003cdiv class=\"navpair\">\u003cbutton class=\"hit\" data-do=\"new\" aria-label=\"新对话\">\u003c/button>\u003cbutton class=\"hit\" data-do=\"menu\" aria-label=\"更多\" aria-haspopup=\"dialog\">\u003c/button>\u003c/div>\u003c/header>\u003cmain class=\"scroll\">\u003cdiv class=\"feed\">\u003c/div>\u003c/main>\u003cdiv class=\"surveybar\" hidden>\u003c/div>\u003cdiv class=\"dock\">\u003c/div>\u003cdiv class=\"veil\" hidden>\u003c/div>\u003cdiv class=\"toast\" role=\"status\" hidden>\u003c/div>",{"menu":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M3 7h18M3 16h11\"/>\u003c/svg>","square-pen":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6M11 16l-3 1 1-4L18 3q1.5-1.5 3 0t0 3Z\"/>\u003c/svg>","plus":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M5 12h14M12 5v14\"/>\u003c/svg>","arrow-up":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M12 20V4m-7 7 7-7 7 7\"/>\u003c/svg>","chevron-right":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"m9 5 7 7-7 7\"/>\u003c/svg>","chevron-left":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"m15 5-7 7 7 7\"/>\u003c/svg>","chevron-down":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"m5 9 7 7 7-7\"/>\u003c/svg>","chevron-up":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"m5 15 7-7 7 7\"/>\u003c/svg>","copy":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M5 16H4q-2 0-2-2V5q0-3 3-3h9q2 0 2 2v1M11 8h8q3 0 3 3v8q0 3-3 3h-8q-3 0-3-3v-8q0-3 3-3Z\"/>\u003c/svg>","thumbs-up":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M7 10H3q-1 0-1 1v8q0 1 1 1h4m0-10v10l3 1h7q2 0 2.6-2L22 12q.4-3-3-3h-4l.4-4q0-3-3-3l-1 3Z\"/>\u003c/svg>","refresh-cw":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M21 4v6h-6m6 0a9 9 0 0 0-16-4M3 20v-6h6m-6 0a9 9 0 0 0 16 4\"/>\u003c/svg>","rotate-ccw":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M3 4v6h6m-6 0a9 9 0 1 1 1 7\"/>\u003c/svg>","sliders-horizontal":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m5 10a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0\"/>\u003c/svg>","x":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M5 5l14 14M5 19 19 5\"/>\u003c/svg>","images":"\u003csvg viewBox=\"0 0 24 24\">\u003crect x=\"3.5\" y=\"4\" width=\"17\" height=\"16\" rx=\"3\"/>\u003ccircle cx=\"9\" cy=\"9.5\" r=\"1.4\"/>\u003cpath d=\"M4 17l4-3.8 3 2.5 4.7-5 4.5 4.3\"/>\u003c/svg>","scan-text":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M7 9h10M7 14h7\"/>\u003c/svg>","pen-line":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"m4 16-1 4 4-1L21 5l-3-3ZM13 21h8\"/>\u003c/svg>","corner-down-left":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M20 5v6q0 4-4 4H4m5 5-5-5 5-5\"/>\u003c/svg>","corner-down-right":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M4 5v6q0 4 4 4h12m-5 5 5-5-5-5\"/>\u003c/svg>","play":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M6 4v16l14-8Z\"/>\u003c/svg>","link-2":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M8 7H7a5 5 0 0 0 0 10h1m8 0h1a5 5 0 0 0 0-10h-1M7 12h10\"/>\u003c/svg>","external-link":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M10 5H5q-2 0-2 2v12q0 2 2 2h12q2 0 2-2v-5M14 3h7v7m0-7L10 14\"/>\u003c/svg>","file-text":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M4 3h10l6 6v12H4zM14 3v6h6M8 13h8m-8 4h5\"/>\u003c/svg>","clipboard-check":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M8 5H4v16h16V5h-4M8 3h8v4H8zM8 14l3 3 5-6\"/>\u003c/svg>","notebook-pen":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M12 4H5v17h14v-7M3 8h4m-4 5h4m-4 4h4m4-5-1 4 4-1 8-8-3-3Z\"/>\u003c/svg>","maximize-2":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6\"/>\u003c/svg>","download":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M12 3v12m-5-5 5 5 5-5M3 15v6h18v-6\"/>\u003c/svg>","history":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M3 4v6h6m-6 0a9 9 0 1 1 1 7m8-10v6l4 2\"/>\u003c/svg>","smartphone":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M11 18h2\"/>\u003c/svg>","log-out":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5\"/>\u003c/svg>","trash-2":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M3 6h18m-12-3h6M6 6l1 15h10l1-15m-8 4v7m4-7v7\"/>\u003c/svg>","check":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"m4 12 5 5L20 6\"/>\u003c/svg>","undo-2":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M3 11h12q6 0 6 8m-13-3-5-5 5-5\"/>\u003c/svg>","thumbs-down":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath transform=\"rotate(180 12 12)\" d=\"M7 10H3q-1 0-1 1v8q0 1 1 1h4m0-10v10l3 1h7q2 0 2.6-2L22 12q.4-3-3-3h-4l.4-4q0-3-3-3l-1 3Z\"/>\u003c/svg>","ellipsis":"\u003csvg viewBox=\"0 0 24 24\">\u003cg fill=\"currentColor\" stroke=\"none\">\u003ccircle cx=\"5\" cy=\"12\" r=\"1.6\"/>\u003ccircle cx=\"12\" cy=\"12\" r=\"1.6\"/>\u003ccircle cx=\"19\" cy=\"12\" r=\"1.6\"/>\u003c/g>\u003c/svg>","message-square":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M7 4h10a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4H9l-6 3V8a4 4 0 0 1 4-4Z\"/>\u003c/svg>","arrow-right":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M4 12h16m-7-7 7 7-7 7\"/>\u003c/svg>","layers":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"m2.5 8 9.5-5 9.5 5-9.5 5zM3 12l9 5 9-5M3 16l9 5 9-5\"/>\u003c/svg>","arrow-right-left":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M4 7h16m-4-4 4 4-4 4M20 17H4l4-4m-4 4 4 4\"/>\u003c/svg>","minus":"\u003csvg viewBox=\"0 0 24 24\">\u003cpath d=\"M5 12h14\"/>\u003c/svg>","keyboard":"\u003csvg viewBox=\"0 0 24 24\">\u003crect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"3\"/>\u003cpath d=\"M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15h6\"/>\u003c/svg>"},{"menu":"☰","square-pen":"✎","plus":"＋","arrow-up":"↑","chevron-right":"›","chevron-left":"‹","chevron-down":"⌄","chevron-up":"⌃","copy":"⧉","thumbs-up":"♡","thumbs-down":"−","refresh-cw":"↻","rotate-ccw":"↶","sliders-horizontal":"☷","x":"×","images":"▧","scan-text":"☑","pen-line":"✎","corner-down-left":"↵","corner-down-right":"↳","play":"▷","link-2":"∞","external-link":"↗","file-text":"▤","clipboard-check":"☑","notebook-pen":"✐","maximize-2":"⛶","download":"⇩","history":"◷","smartphone":"▯","log-out":"↪","trash-2":"×","check":"✓","undo-2":"↶","ellipsis":"•••","message-square":"□","arrow-right":"→","layers":"▤","arrow-right-left":"⇄","minus":"−","keyboard":"⌨"},{"standalone":true,"initial":"A","kind":0,"theme":{"size":16.5,"icons":1.95,"opacity":61,"space":19,"bold":560,"speed":1},"build":"9"}])</script></body></html>
