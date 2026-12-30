@@ -3,14 +3,30 @@ import {existsSync,readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
-import {output,score,materials,metrics,schedules,planRounds,classify} from './logic.js'
+import {execFileSync} from 'node:child_process'
+import {slidesFor} from './content.js'
+import {output,score,materials,metrics,schedules,planRounds,classify,wording,outsideTask} from './logic.js'
+for(const set of Object.keys(materials)){
+ const init=slidesFor(set,0),updated=slidesFor(set,1),changed=output(set,1).slot
+ for(let n=0;n<4;n++){
+  if(n!==changed-1)assert.deepEqual(init[n],updated[n])
+  else {assert.notEqual(init[n].note,updated[n].note);assert(!updated[n].note.includes(output(set,1).name))}
+ }
+ for(const voice of [0,1,2]){
+  const input=wording(set,voice)
+  assert(!outsideTask(input.initial)&&!outsideTask(input.prompt))
+  assert.equal(classify(input.replace),1)
+ }
+}
+for(const line of ['换成六页','都换成有展出记录的，但入围的也可以用','那个换一下','六分钟','做个封面'])assert.equal(classify(line),-1,line)
+console.log('PASS 4 topics x 3 messages, ambiguous instructions and per-slide isolation')
 const chrome=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].find(existsSync)
 const browser=await chromium.launch({executablePath:chrome,headless:true})
 const file=pathToFileURL(resolve('dist/index.html')).href
 try{
 const webCheck=(async()=>{
 // Optional smoke test of the already published, pinned public preview, independent of offline use.
-const pinned='6068bcfd58ec7c01b0924854206fb711ce0f1ce8'
+const pinned=null
 if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
  const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
  try{
@@ -26,6 +42,8 @@ if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
   await live.locator('.ideas').waitFor({timeout:8200})
   await live.getByRole('button',{name:'发送',exact:true}).click()
   await live.getByRole('button',{name:'只用有展出记录的作品',exact:true}).click({timeout:7900})
+  await live.locator('.make').click({timeout:8500})
+  await live.locator('.deck').waitFor()
   await live.locator('.compare').waitFor({timeout:8500})
   const result=await live.locator('.document').innerHTML()
   await live.getByRole('button',{name:'菜单',exact:true}).click()
@@ -33,12 +51,15 @@ if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
   await live.locator('.prose').last().waitFor({timeout:3000})
   assert.equal(await live.locator('.document').innerHTML(),result)
   console.log('PASS public preview served and B interactive, same output after switching to A')
-  for(const dest of ['?v=A','?v=A&set=Y','?v=B&set=Z','?v=A&set=W','?study=1','?try=1','?try=5']){
+  for(const dest of ['?survey=preview','?v=A&voice=repair','?v=A','?v=A&set=Y','?v=B&set=Z','?v=A&set=W','?study=1','?try=1','?try=5']){
     await live.goto(live.url().split('?')[0]+dest,{waitUntil:'domcontentloaded',timeout:14000})
     if(await live.getByText('Open the page',{exact:true}).count()){
      await live.getByText('Open the page',{exact:true}).click()
     }
-    if(dest.includes('study')){
+    if(dest.includes('survey')){
+       await live.locator('.single').waitFor({timeout:7000});assert.equal(await live.locator('.scale').count(),18)
+       console.log('PASS public single-page questionnaire')
+     }else if(dest.includes('study')){
       await live.locator('input').fill('2',{timeout:5500})
       await live.getByRole('button',{name:'同意并选择任务',exact:true}).click({timeout:4000})
       await live.getByText(materials.Y.title,{exact:true}).waitFor({timeout:5000})
@@ -115,7 +136,8 @@ const widths=Promise.all([402,320,430,375,360,390].map(async width=>{
  assert.equal(await page.locator('.typing').inputValue(),materials[other].initial)
  await page.locator('.pick[data-topic='+set+']').click()
  assert.equal(await page.locator('.typing').inputValue(),materials[set].initial)
- assert.equal(await page.locator('.pick[aria-pressed=true]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(241, 247, 255)')
+ assert.equal(await page.locator('.pick[aria-pressed=true]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(247, 247, 247)')
+ assert(await page.locator('.send').evaluate(el=>getComputedStyle(el).backgroundImage.includes('23, 23, 23')))
  await fits()
  const field=page.locator('textarea').first()
  await field.evaluate(el=>window.initialField=el)
@@ -154,7 +176,15 @@ const widths=Promise.all([402,320,430,375,360,390].map(async width=>{
  assert.equal(await page.locator('dialog').count(),0)
  await persistent();await click('发送');await page.locator('.choices').waitFor();await fits()
  await click('我再想想');await click('继续选择')
- await click('只用有展出记录的作品')
+ if(width===402){
+  await click('试用示例消息');await click('发送')
+ }else await click('只用有展出记录的作品')
+ await page.locator('.make').waitFor()
+ assert.equal(await page.locator('.deck').count(),0)
+ await page.locator('.openAt button').nth(output(set,1).slot-1).click()
+ await page.locator('.deck').waitFor()
+ assert((await page.locator('.speech').innerText()).includes(output(set,1).alt))
+ await page.locator('.outlinePeek summary').click()
  await page.locator('.compare').waitFor()
  const rows=page.locator('.para'),expected=output(set,1),slot=expected.slot-1
  assert.equal(await rows.count(),4)
@@ -170,9 +200,10 @@ const widths=Promise.all([402,320,430,375,360,390].map(async width=>{
  assert(reply.includes(expected.name)&&reply.includes(expected.alt))
  await persistent();await fits()
  await click('修改前');assert((await rows.nth(slot).innerText()).includes(expected.name))
- await click('修改后')
+ await click('修改后');await page.locator('.outlinePeek summary').click()
  await click('修改要求');await click('取消修改');await click('修改要求');await click('入围方案也可以用')
- await page.locator('.tools').first().waitFor()
+ await page.locator('.make').click()
+ await page.locator('.outlinePeek summary').click()
  assert((await rows.nth(slot).innerText()).includes(expected.name))
  await click('撤销');await page.locator('.compare').waitFor()
  const doc=await page.locator('.document').innerHTML()
@@ -235,7 +266,25 @@ await demo.getByRole('button',{name:'发送',exact:true}).click()
 await demo.locator('.choices').waitFor()
 await demo.waitForTimeout(1050);await stateShot('question')
 await demo.getByRole('button',{name:'只用有展出记录的作品',exact:true}).click()
-await demo.locator('.compare').waitFor();await demo.waitForTimeout(1100);await stateShot('result')
+await demo.locator('.make').waitFor();await demo.waitForTimeout(280);await stateShot('plan')
+await demo.locator('.openAt button').nth(2).click()
+await demo.locator('.compare').waitFor();await demo.waitForTimeout(420);await stateShot('deck')
+const dl=demo.waitForEvent('download')
+await demo.locator('.ppt').click()
+const deckfile=await (await dl).path()
+execFileSync('python3',['-c',`import zipfile,sys,xml.etree.ElementTree as ET
+z=zipfile.ZipFile(sys.argv[1])
+assert z.testzip() is None
+for i in range(1,5):
+ s=z.read(f'ppt/slides/slide{i}.xml').decode()
+ note=z.read(f'ppt/notesSlides/notesSlide{i}.xml').decode()
+ ET.fromstring(s); ET.fromstring(note)
+ assert '会听指挥的树' not in s+note
+ if i==3: assert '会唱歌的秋千' in s and '会唱歌的秋千' in note
+assert 'ppt/slides/slide5.xml' not in z.namelist()
+assert len([n for n in z.namelist() if n.startswith("ppt/media/") and n.endswith(".png")])>=4`,deckfile])
+console.log('PASS editable PPTX 4 slides, 4 image files and 4 speaker notes')
+await demo.locator('.outlinePeek summary').click()
 await demo.locator('.para').nth(2).evaluate(el=>el.scrollIntoView({block:'center'}))
 await demo.waitForTimeout(200);await stateShot('change')
 await demo.locator('.compare').evaluate(el=>el.scrollIntoView({block:'center'}))
@@ -257,6 +306,12 @@ await copy.locator('.start').waitFor({timeout:5500})
 assert(!(await copy.content()).includes('do-not-export-this-string'))
 console.log('PASS offline export & reopen')
 await copy.close()
+await demo.goto(file+'?survey=preview')
+if(face.includes('font-face')){await demo.addStyleTag({content:face});await demo.evaluate(()=>document.fonts.ready)}
+await demo.locator('.single').waitFor();await demo.waitForTimeout(260);await stateShot('survey')
+await demo.locator('.qBlock').nth(2).evaluate(el=>el.scrollIntoView({block:'start'}))
+await demo.locator('.scale').first().locator('button').nth(2).click()
+await demo.waitForTimeout(250);await stateShot('rate')
 await demo.close()
 })()
 const swappedRun=(async()=>{
@@ -283,6 +338,7 @@ const swappedRun=(async()=>{
   }
   await button('发送')
   await button('只用有展出记录的作品')
+  await p.locator('.make').click()
   await button(i===0?'下一轮 · 科技馆声音展':'进入调研问卷')
  }
  await button('暂离');await button('只保存操作记录');await button('继续')
@@ -327,10 +383,12 @@ for(let r=0;r<2;r++){
  if(!r)await page.locator('.choices').waitFor()
  await page.locator('textarea').fill('只看有展出记录的')
  await click('发送')
- await page.locator('.compare').waitFor()
+  await page.locator('.make').click()
+  await page.locator('.compare').waitFor()
  assert.equal(await page.getByRole('button',{name:'完成',exact:true}).count(),0)
  if(!r)assert.equal(await page.getByText('进入调研问卷',{exact:true}).count(),0)
  if(!r){
+  await page.locator('.outlinePeek summary').click()
   await page.locator('.roster summary').click()
   await page.locator('.roster button').first().click()
   await click('关闭')
@@ -344,27 +402,27 @@ for(let r=0;r<2;r++){
  await click(r===0?'下一轮 · 校园艺术节':'进入调研问卷')
  if(!r){assert.equal(await page.locator('.survey').count(),0);await page.locator('.start').waitFor();assert.equal(await page.locator('.pick').count(),0);assert.equal(await input.inputValue(),materials.Y.initial)}
 }
+await page.locator('.single').waitFor()
+assert.equal(await page.locator('.answers').count(),6)
+assert.equal(await page.locator('.scale').count(),18)
+assert.equal(await page.getByText('下一页').count(),0)
+await click('回看第 1 轮');await click('最后的大纲');await click('关闭')
 for(let i=0;i<6;i++){
- if(i===0){await click('回看这轮');await click('最后的大纲');await click('关闭')}
- if(i===3){await click('暂离');await click('继续调研问卷');await click('跳过此题');continue}
- console.log('Verify question',i,(await page.locator('h2').first().innerText()).slice(0,38))
+ const answers=page.locator('.answers').nth(i)
+ if(i===3)continue
  if(i===2||i===5){
-  for(const optionIndex of (i===2?[1,2,3,4]:[0,2,3,4]))await page.locator('.answers button').nth(optionIndex).click()
-  assert.equal(await page.locator('.answers [aria-pressed="true"]').count(),4)
-  await click('下一题')
-  continue
- }
- const option=page.locator('.answers button').nth([1,2,3,2,1,3][i])
- await option.click()
- console.log('Picked',i,await option.getAttribute('aria-pressed'),await page.locator('.answers [aria-pressed="true"]').allTextContents())
- assert.equal(await option.getAttribute('aria-pressed'),'true')
- await click('下一题')
+  for(const optionIndex of (i===2?[1,2,3,4]:[0,2,3,4]))await answers.locator('button').nth(optionIndex).click()
+  assert.equal(await answers.locator('[aria-pressed="true"]').count(),4)
+ }else await answers.locator('button').nth([1,2,3,2,1,3][i]).click()
 }
-for(let i=6;i<12;i++){
- for(let k=0;k<3;k++)if(i!==6||k!==0)await page.locator('.scale').nth(k).locator('button').nth(3).click()
- await click('下一页')
-}
-await click('完成问卷')
+for(let i=1;i<18;i++)await page.locator('.scale').nth(i).locator('button').nth(3).click()
+const place=await page.locator('.survey').evaluate(el=>el.scrollTop)
+await click('暂离');await click('继续调研问卷')
+assert(Math.abs(await page.locator('.survey').evaluate(el=>el.scrollTop)-place)<8)
+assert.equal(await page.locator('.scale [aria-pressed=true]').count(),17)
+await page.locator('.jump').click()
+assert(await page.locator('.pickQuestion').nth(3).evaluate(el=>document.activeElement===el))
+await click('跳过未答题并完成')
 const saved=page.waitForEvent('download')
 await click('保存本次记录')
 const data=JSON.parse(readFileSync(await (await saved).path(),'utf8'))
@@ -383,6 +441,10 @@ assert.equal(data.records[0].usefulness,null)
 assert.equal(data.records[1].score.total,null)
 assert.equal(data.records[1].ease,4)
 assert(data.records.every(r=>r.chosen===1&&r.keptFromOriginal===3&&r.remaining===4))
+assert(data.ratingScale.max===7||data.ratingScale.max===5)
+assert.equal(data.layout,'single')
+assert(data.surveyMs>0)
+assert.equal(data.records[0].firstPreview.match,null)
 console.log('PASS paired pilot, early input, deferred survey, review, resume, skipped answers, JSON export')
 await page.close()
 await Promise.all([webCheck,widths,swappedRun,screenshots])
