@@ -14,7 +14,7 @@ export function Questions({records,progress,setProgress,leave,finish,Sheet,Outli
  [...order.map(id=>m.data[id][0]),'不确定']]
  const questions=['按汇报要求，最初选的四件作品里，哪件不该用？','按汇报要求，初稿的哪一页需要换作品？','最后留下的大纲里，第 '+(stateSlot+1)+' 页用的是哪件作品？']
  const update=data=>patch({forms:forms.map((f,k)=>k===round?{...f,...data}:f)})
- const mark=(key,n,v)=>{const values=form[key].slice();values[n]=v;update({[key]:v})}
+ const mark=(key,n,v)=>{const values=form[key].slice();values[n]=v;update({[key]:values})}
  useLayoutEffect(()=>{view.current.scrollTop=0;start.current=Date.now()},[i])
  const log=(kind,detail)=>update({views:form.views.concat([{question:i+1,kind,detail}])})
  function change(next,close=false){

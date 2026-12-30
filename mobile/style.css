@@ -205,3 +205,8 @@ progress::-webkit-progress-bar{background:#f0f1f3}progress::-webkit-progress-val
 @media(max-width:360px){.tools{gap:4px 12px}.intro h1{font-size:1.18rem}.start{padding-inline:18px}.ideas .line b{font-size:.94rem}.title{font-size:.96rem}}
 @media(max-height:540px){.fan{display:none}.intro p{margin-block:6px;font-size:.93rem}.intro .actionHint{font-size:.85rem}.start{padding-top:5px}.dockNote{display:none}}
 @media(orientation:landscape){#app{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}}
+
+.anchorNav{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:-9px}
+.anchorNav button{min-height:38px;font-size:.85rem;color:#565d64;padding-inline:5px}
+.raised .anchorNav{display:none}
+.survey header small{white-space:nowrap}

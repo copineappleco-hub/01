@@ -17,7 +17,7 @@ function Starter(){
  return <section className="start"><div className="intro">
  <div className="fan" aria-hidden="true">{[0,2,1].map(i=><Thumb set={set} id={i} key={i}/>)}</div>
  <h1>{m.title}</h1><p>{m.about}</p>
- <p className="actionHint">先发出下面的消息，选好作品后，再把它们整理成四页大纲。</p>
+ <p className="actionHint">先发送下面的消息找灵感。看到作品后，再发送下一条消息，把它们整理成大纲。</p>
  </div></section>
 }
 function Ideas(){
@@ -121,7 +121,7 @@ function Thread(){
   const sc=view.current;if(!sc||phase==='start')return
   const id=setTimeout(()=>{
    const el=c.editing?sc.querySelector('.clarify'):busy?sc.querySelector('.waiting'):sc.querySelector('[data-id="'+latest+'"]')
-   if(el)sc.scrollTop=Math.max(0,sc.scrollTop+el.getBoundingClientRect().top-sc.getBoundingClientRect().top-(c.editing?12:busy?110:72))
+   if(el)sc.scrollTop=Math.max(0,sc.scrollTop+el.getBoundingClientRect().top-sc.getBoundingClientRect().top-(c.editing?12:busy?110:latest==='initial'?14:76))
    check()
   },40)
   return ()=>clearTimeout(id)
@@ -132,7 +132,7 @@ function Thread(){
  {phase==='start'?<Starter/>:<div className="flow"><ThreadPrimitive.Messages components={msgComponents}/>{busy&&<div role="status" className="waiting">{c.paused?<button className="textButton" onClick={c.resume}>继续生成</button>:<>{phase==='finding'?'在看作品资料':phase==='outlining'?'在整理四页大纲':'在核对作品和建议'}<span>…</span></>}</div>}</div>}
  </ThreadPrimitive.Viewport>
  <div className="dock">
- {jump&&phase!=='start'&&!busy&&<button className="jump" aria-label="滚到末尾" onClick={()=>{view.current.scrollTop=view.current.scrollHeight}}><ArrowDown size={17}/></button>}
+ {phase==='ready'&&!c.keyboard&&<div className="dockNote anchorNav"><button onClick={()=>{const el=view.current.querySelector('.clarify,.tools');if(el)view.current.scrollTop+=el.getBoundingClientRect().top-view.current.getBoundingClientRect().top-68}}>查看要求</button><span>·</span><button onClick={()=>open('gallery')}>灵感集</button><span>·</span><button onClick={()=>{view.current.querySelector('.document')?.scrollIntoView({block:'start'})}}>四页大纲</button></div>}
  {phase==='ideas'&&<div className="dockNote">下一步 · 把选好的四件作品整理成大纲</div>}
  {phase==='outlining'&&<div className="dockNote">整理时也可以补充要求</div>}
  <MobileComposer actions={[]} keyboardOpen={c.keyboard} running={busy&&!c.paused&&!c.draft.trim()} value={c.draft} onValueChange={c.setDraft} onAttach={()=>open('sources')} onSend={()=>send(c.draft)} onStop={c.stop} onFocus={()=>c.focus(true)} onBlur={()=>c.focus(false)}/>

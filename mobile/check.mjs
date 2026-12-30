@@ -93,7 +93,7 @@ const stateShot=async kind=>{
   const jpeg=await demo.screenshot({type:'jpeg',quality:62})
   console.log('Public UI '+kind+' '+jpeg.toString('base64'))
 }
-await stateShot('empty')
+await demo.waitForTimeout(300);await stateShot('empty')
 await demo.getByRole('button',{name:'发送',exact:true}).click()
 await demo.locator('.ideas').waitFor()
 await demo.waitForTimeout(1100);await stateShot('ideas')
@@ -145,7 +145,7 @@ for(let i=0;i<6;i++){
  const option=page.locator('.answers button').nth([1,2,3,2,1,3][i])
  await option.click()
  console.log('Picked',i,await option.getAttribute('aria-pressed'),await page.locator('.answers [aria-pressed="true"]').allTextContents())
- if(await page.locator('.navActions .dark').isDisabled())console.log('Unexpected state',await page.locator('body').innerText())
+ assert.equal(await option.getAttribute('aria-pressed'),'true')
  await click('下一题')
 }
 for(let i=6;i<12;i++){

@@ -47,8 +47,10 @@ export function MobileComposer({
   useLayoutEffect(()=>{
     const resize=()=>{ const el=node.current; if(!el)return; el.style.height='auto';el.style.height=Math.min(120,el.scrollHeight)+'px' }
     resize()
+    document.fonts?.ready.then(resize)
+    document.fonts?.addEventListener("loadingdone",resize)
     window.addEventListener('resize',resize)
-    return ()=>window.removeEventListener('resize',resize)
+    return ()=>{window.removeEventListener('resize',resize);document.fonts?.removeEventListener("loadingdone",resize)}
   },[value])
   const isBlank = value.trim() === "";
 
