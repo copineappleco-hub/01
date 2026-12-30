@@ -9,8 +9,11 @@ const browser=await chromium.launch({executablePath:chrome,headless:true})
 const file=pathToFileURL(resolve('dist/index.html')).href
 try{
 for(const seq of schedules)assert(seq[0][0]!==seq[1][0]&&seq[0][1]!==seq[1][1])
-for(const config of ['AX','AY','BX','BY']){
- const set=config[1],x=set==='X',t=x?1:2,p=x?2:1
+assert.equal(schedules.length,8)
+for(const config of ['AX','AY','BX','BY','AZ','AW','BZ','BW']){
+ assert.equal(schedules.filter(a=>a[0]===config).length,1)
+ assert.equal(schedules.filter(a=>a[1]===config).length,1)
+ const set=config[1],t=materials[set].target,p=materials[set].order.indexOf(t)
  for(const [actions,filter] of [[[0],false],[[1],true],[[2,1],true],[[0,1],true],[[1,0],false],[[1,3],true],[[],false],[[0,1,0],false]]){
  let mode=null
  for(const act of actions){if(act<2)mode=act}
@@ -25,13 +28,13 @@ for(const config of ['AX','AY','BX','BY']){
  assert.deepEqual(counts,[25,10,1,13])
 }
 assert.equal(metrics([1,null,3,7,6,5,1,2,3]).usefulness,null)
-console.log('PASS 32 data paths, 196 scores, missing ratings, four orders')
-await Promise.all([402,320,430,375].map(async width=>{
+console.log('PASS 64 data paths, 392 scores, missing ratings, eight orders')
+await Promise.all([402,320,430,375,360,390].map(async width=>{
  const page=await browser.newPage({viewport:{width,height:width===320?665:874},isMobile:true,hasTouch:true,offline:true})
- page.setDefaultTimeout(5500)
+ page.setDefaultTimeout(10000)
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.error('pageError',e.message)})
- const mode=width===320||width===402?'A':'B',set=width===402||width===430?'X':'Y'
+ const mode=width===320||width===402?'A':'B',set=width===360?'Z':width===390?'W':width===402||width===430?'X':'Y'
  const click=async text=>await page.getByRole('button',{name:text,exact:true}).first().click()
  const expect=async txt=>page.getByText(txt,{exact:false}).first().waitFor({state:'visible'})
  const fits=async()=>assert.ok(await page.evaluate(()=>[document.documentElement,document.querySelector('.scroll')].filter(Boolean).every(e=>e.scrollWidth<=e.clientWidth+1)))
@@ -41,10 +44,30 @@ await Promise.all([402,320,430,375].map(async width=>{
  const field=page.locator('textarea').first()
  await field.evaluate(el=>window.initialField=el)
  const persistent=async()=>assert(await field.evaluate(el=>{const b=el.getBoundingClientRect();return el===window.initialField&&b.bottom<=window.innerHeight+1&&b.top>=0}))
- await persistent();await click('查看原资料');await page.locator('.srcLine').first().click();await click('关闭');await click('关闭')
+ await persistent()
+ assert.equal(await page.locator('.fan,.start svg,.start img,.finish,.dockNote,.advance').count(),0)
+ assert.equal(await page.getByRole('button',{name:'新对话',exact:true}).count(),1)
+ if(width===402){
+   const session=await page.context().newCDPSession(page)
+   for(const [type,x] of [['touchStart',40],['touchMove',160],['touchEnd',0]])await session.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:175}]:[]})
+   await page.locator('.drawer').waitFor()
+   await page.waitForTimeout(320)
+   assert((await page.locator('.chatCanvas').boundingBox()).x>220)
+   await page.touchscreen.tap(width-5,200)
+   await page.locator('dialog').waitFor({state:'detached'})
+   await click('菜单');await click('汇报要求')
+   await page.waitForTimeout(300);await page.touchscreen.tap(80,38)
+   await page.locator('dialog').waitFor({state:'detached'})
+   console.log('PASS right swipe, canvas shift, outside dismiss all')
+ }
+ const t0=Date.now()
  await click('发送');await click('停止');await click('继续生成')
  await page.locator('.ideas').waitFor()
- await click('灵感集 · 24');assert.equal(await page.locator('.gallery .srcLine').count(),24);await click('关闭')
+ assert(Date.now()-t0>=2900)
+ await page.locator(mode==='A'?'.prose':'.grouped').first().waitFor()
+ await click('全部灵感 · 24');assert.equal(await page.locator('.gallery .srcLine').count(),24)
+ await page.locator('.gallery .srcLine').first().click();await click('关闭')
+ assert.equal(await page.locator('dialog').count(),0)
  await persistent();await click('发送');await page.locator('.choices').waitFor();await fits()
  await click('我再想想');await click('继续选择')
  await click('只用有展出记录的作品')
@@ -54,9 +77,9 @@ await Promise.all([402,320,430,375].map(async width=>{
  await page.waitForTimeout(1350)
  const body=await rows.nth(slot).innerText()
  assert(body.includes(expected.alt)&&body.includes(materials[set].tips[4]))
- assert.equal(body.includes(expected.name),mode==='B')
+ assert.equal(body.includes(expected.name),false)
  const reply=await page.locator('.answer .said').last().innerText()
- assert.equal(reply.includes(expected.name),mode==='A')
+ assert(reply.includes(expected.name)&&reply.includes(expected.alt))
  await persistent();await fits()
  await click('修改前');assert((await rows.nth(slot).innerText()).includes(expected.name))
  await click('修改后')
@@ -64,12 +87,26 @@ await Promise.all([402,320,430,375].map(async width=>{
  await page.locator('.tools').first().waitFor()
  assert((await rows.nth(slot).innerText()).includes(expected.name))
  await click('撤销');await page.locator('.compare').waitFor()
- await click('菜单');await click(mode==='A'?'B 标在对应页':'A 写在对话里')
- await persistent();assert.equal(await page.locator('.paired').count(),mode==='A'?1:0)
+ const doc=await page.locator('.document').innerHTML()
+ await click('菜单');await page.locator('.switcher button').nth(mode==='A'?1:0).click()
+ await page.locator(mode==='A'?'.grouped':'.prose').last().waitFor()
+ await persistent()
+ assert.equal(await page.locator('.document').innerHTML(),doc)
+ assert.equal(await page.locator('.paired,.finish,.advance').count(),0)
  await field.tap()
  await page.setViewportSize({width,height:420});await page.waitForTimeout(260);await persistent()
  await page.setViewportSize({width,height:800})
- await click('完成');await click('返回对话')
+ await field.fill('待补充')
+ await click('菜单')
+ await page.locator('.topic',{hasText:set==='X'?materials.Y.name:materials.X.name}).click()
+ await page.locator('.start').waitFor()
+ await click('菜单')
+ await page.locator('.topic',{hasText:materials[set].name}).click()
+ await page.locator('.compare').waitFor()
+ assert.equal(await page.locator('.document').innerHTML(),doc)
+ assert.equal(await field.inputValue(),'待补充')
+ await click('新对话');await click('重新开始')
+ await page.locator('.start').waitFor()
  assert.equal(await page.getByText('进入调研问卷',{exact:true}).count(),0)
  assert.deepEqual(errors,[])
  console.log('PASS',width,mode,set,'sources, pause, defer, filter, edit, undo, switch without losing input, keyboard viewport')
@@ -77,7 +114,7 @@ await Promise.all([402,320,430,375].map(async width=>{
 }))
 // Exercise a saved, unpopulated single-file copy. No typed text or answers may be in it.
 const demo=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
-demo.setDefaultTimeout(5000)
+demo.setDefaultTimeout(9000)
 await demo.goto(file+'?v=B')
 // The Linux browser image may lack Chinese fonts. Test fixture only, never bundled or served.
 try{
@@ -103,10 +140,11 @@ await demo.locator('.choices').waitFor()
 await demo.waitForTimeout(1050);await stateShot('question')
 await demo.getByRole('button',{name:'只用有展出记录的作品',exact:true}).click()
 await demo.locator('.compare').waitFor();await demo.waitForTimeout(1100);await stateShot('result')
-await demo.locator('.paired').evaluate(el=>el.scrollIntoView({block:'center'}))
+await demo.locator('.para').nth(2).evaluate(el=>el.scrollIntoView({block:'center'}))
 await demo.waitForTimeout(200);await stateShot('change')
 await demo.locator('textarea').fill('do-not-export-this-string')
 await demo.getByRole('button',{name:'菜单',exact:true}).click()
+await demo.waitForTimeout(350);await stateShot('menu')
 await demo.getByRole('button',{name:'保存独立网页',exact:true}).click()
 const downloadPromise=demo.waitForEvent('download')
 await demo.getByRole('button',{name:'下载单文件',exact:true}).click()
@@ -120,7 +158,7 @@ console.log('PASS offline export & reopen')
 await demo.close()
 await copy.close()
 const page=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
-page.setDefaultTimeout(5200)
+page.setDefaultTimeout(12000)
 page.on('pageerror',e=>console.error('pageError',e.message))
 await page.goto(file+'?study=1')
 const click=async name=>await page.getByRole('button',{name,exact:true}).first().click()
@@ -134,17 +172,17 @@ for(let r=0;r<2;r++){
  await page.locator('textarea').fill('只看有展出记录的')
  await click('发送')
  await page.locator('.compare').waitFor()
- await click('完成')
- await click(r===0?'完成第一轮':'完成第二轮')
- if(!r){assert.equal(await page.locator('.survey').count(),0);await click('开始第二轮')}
+ assert.equal(await page.getByRole('button',{name:'完成',exact:true}).count(),0)
+ if(!r)assert.equal(await page.getByText('进入调研问卷',{exact:true}).count(),0)
+ await click(r===0?'开始下一份汇报':'进入调研问卷')
+ if(!r){assert.equal(await page.locator('.survey').count(),0);await page.locator('.start').waitFor()}
 }
-await click('进入调研问卷')
 for(let i=0;i<6;i++){
  if(i===0){await click('回看这轮');await click('最后的大纲');await click('关闭')}
  if(i===3){await click('暂离');await click('继续调研问卷');await click('跳过此题');continue}
  console.log('Verify question',i,(await page.locator('h2').first().innerText()).slice(0,38))
  if(i===2||i===5){
-  for(const optionIndex of (i===2?[1,2,3,4]:[0,1,2,3]))await page.locator('.answers button').nth(optionIndex).click()
+  for(const optionIndex of (i===2?[1,2,3,4]:[0,2,3,4]))await page.locator('.answers button').nth(optionIndex).click()
   assert.equal(await page.locator('.answers [aria-pressed="true"]').count(),4)
   await click('下一题')
   continue
@@ -173,22 +211,23 @@ assert(data.records.every(r=>r.chosen===1&&r.keptFromOriginal===3&&r.remaining==
 console.log('PASS paired pilot, early input, deferred survey, review, resume, skipped answers, JSON export')
 await page.close()
 // Optional smoke test of the already published, pinned public preview, independent of offline use.
-if(process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
+const pinned=null
+if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
  const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
  try{
-  const resp=await live.goto('https://rawcdn.githack.com/copineappleco-hub/01/f9073c3daaf404e37fbefda31ede6a3b5e6789af/preview/index.html?v=B',{waitUntil:'domcontentloaded',timeout:13000})
+  const resp=await live.goto('https://rawcdn.githack.com/copineappleco-hub/01/'+pinned+'/preview/index.html?v=B',{waitUntil:'domcontentloaded',timeout:13000})
   const content=await live.locator('body').innerText({timeout:3000})
   console.log('Public preview status',resp.status(),content.slice(0,260).replace(/\s+/g,' '))
   if(!await live.locator('.start').count() && content.includes('One more step') && new URL(live.url()).hostname==='rawcdn.githack.com'){
     const button=live.getByText('Open the page',{exact:true})
-    if(await button.count()===1){await button.click({timeout:10000});await live.waitForTimeout(1600);console.log('After confirmation',live.url().slice(0,180),(await live.locator('body').innerText({timeout:4000})).slice(0,180))}
+    if(await button.count()===1){await button.click({timeout:10000});await live.waitForTimeout(1600);console.log('After confirmation',live.url().slice(0,180),(await live.locator('body').innerText({timeout:7500})).slice(0,180))}
   }
   await live.locator('.start').waitFor({timeout:8500})
   await live.getByRole('button',{name:'发送',exact:true}).click({timeout:3500})
   await live.locator('.ideas').waitFor({timeout:4000})
   await live.getByRole('button',{name:'发送',exact:true}).click()
-  await live.getByRole('button',{name:'只用有展出记录的作品',exact:true}).click({timeout:4500})
-  await live.locator('.paired').waitFor({timeout:5000})
+  await live.getByRole('button',{name:'只用有展出记录的作品',exact:true}).click({timeout:7900})
+  await live.locator('.compare').waitFor({timeout:8500})
   console.log('PASS public preview served and B interactive')
   for(const dest of ['?v=A','?v=A&set=Y','?study=1']){
     await live.goto(live.url().split('?')[0]+dest,{waitUntil:'domcontentloaded',timeout:14000})

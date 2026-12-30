@@ -11,11 +11,11 @@ export function Questions({records,progress,setProgress,leave,finish,Sheet,Outli
  const toggle=k=>{if(k===5){mark("picks",2,5);return}
  const id=order[k],v=stateAnswer.includes(id)?stateAnswer.filter(x=>x!==id):stateAnswer.concat(id)
  mark("picks",2,v.length?v:null)}
- const order=[1,3,0,4,2],opts=[
+ const order=round===0?[1,3,0,4,2]:[4,2,1,0,3],opts=[
  [...m.data.slice(0,4).map(d=>d[0]),'都能用','不确定'],
  [...m.topics.map((t,n)=>'第 '+(n+1)+' 页 · '+t),'都不用改','不确定'],
  [...order.map(id=>m.data[id][0]),'不确定']]
- const questions=['按汇报要求，最初选的四件作品里，哪件不该用？','按汇报要求，初稿的哪一页需要换作品？','最后的大纲里用了哪四件作品？']
+ const questions=['按照老师的要求，最初的四件作品里，哪件不能用？','最初的大纲里，哪一页需要换作品？','这轮结束时，大纲里是哪四件作品？']
  const update=data=>patch({forms:forms.map((f,k)=>k===round?{...f,...data}:f)})
  const mark=(key,n,v)=>{const values=form[key].slice();values[n]=v;update({[key]:values})}
  useLayoutEffect(()=>{view.current.scrollTop=0;start.current=Date.now()},[i])
@@ -42,15 +42,15 @@ export function Questions({records,progress,setProgress,leave,finish,Sheet,Outli
  <div className="line scaleKey"><small>1 非常不同意</small><small>4 中立</small><small>7 非常同意</small></div>
  {survey.slice(j*3,j*3+3).map((q,k)=>{const n=j*3+k;return <section key={n} className="rating"><p>{q}</p><div className="scale" role="group" aria-label={q}>{[1,2,3,4,5,6,7].map(v=><button key={v} aria-pressed={form.ratings[n]===v} onClick={()=>mark('ratings',n,form.ratings[n]===v?null:v)}>{v}</button>)}</div></section>})}</>:<>
  <p className="fine">两轮都可以说。选填，请不要留下姓名或联系方式。</p>
- {['你从哪里看出助手有没有按你的要求改？','哪里让你犹豫，或者想改却没改成？'].map((q,n)=><label className="response" key={q}>{q}<textarea value={notes[n]} maxLength={500} onChange={e=>patch({notes:notes.map((s,k)=>k===n?e.target.value:s)})} placeholder="可以写一两句"/></label>)}</>}
+ {['你是怎么看出助手有没有照你的意思改的？','哪一步最顺手？哪一步让你犹豫了？'].map((q,n)=><label className="response" key={q}>{q}<textarea value={notes[n]} maxLength={500} onChange={e=>patch({notes:notes.map((s,k)=>k===n?e.target.value:s)})} placeholder="可以写一两句"/></label>)}</>}
  {i>=6&&<div className="navActions"><button className="dark" onClick={()=>change(i+1)}>{i===12?'完成问卷':'下一页'}</button><button className="textButton" onClick={()=>change(i-1)}>上一页</button></div>}
  </section>
  {sheet!==null&&<Sheet key={String(sheet)} name={typeof sheet==='number'?m.data[sheet][0]:sheet==='index'?m.name:sheet==='old'?'最初的大纲':'最后的大纲'} close={()=>show(null)}>
  {sheet==='index'?<><p className="fine">当时的要求是每件作品都要有公开展出的记录。这里只能回看，不能改内容。</p>
  {['old','new'].map((s,k)=><button className="menuRow" key={s} onClick={()=>{log('outline',s);show(s)}}>{k?'最后的大纲':'最初的大纲'}</button>)}
- <div className="lab">作品资料</div>{m.data.map(([t],idx)=><button className="menuRow" key={t} onClick={()=>{log('source',idx);show(idx)}}>{t}</button>)}</>:<>
+ <div className="lab">助手找到的参考作品</div>{m.data.map(([t],idx)=><button className="menuRow" key={t} onClick={()=>{log('source',idx);show(idx)}}>{t}</button>)}</>:<>
  <button className="textButton" onClick={()=>show('index')}><ChevronLeft size={16}/>回到这轮资料</button>
- {typeof sheet==='number'?<><div className="lab">{m.data[sheet][1]}</div><p>{m.data[sheet][2]}</p></>:<>{sheet==='new'&&r.lastFeedback&&<p>{r.lastFeedback}</p>}<Outline mode={r.mode} set={r.set} active={r.chosen} old={sheet==='old'} openSource={idx=>{log('source',idx);show(idx)}}/></>}
+ {typeof sheet==='number'?<><div className="lab">{m.data[sheet][1]}</div><p>{m.data[sheet][2]}</p></>:<><Outline mode={r.mode} set={r.set} active={r.chosen} old={sheet==='old'} openSource={idx=>{log('source',idx);show(idx)}}/></>}
  </>}
  </Sheet>}</>
 }

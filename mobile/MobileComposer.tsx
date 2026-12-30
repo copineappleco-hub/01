@@ -1,7 +1,7 @@
 /* MobileComposer, modified from assistant-ui/assistant-ui @89174d1. See THIRD-PARTY.txt. */
 
 import {useRef,useLayoutEffect,type ComponentProps} from "react";
-import { ArrowUpIcon, PlusIcon, SquareIcon } from "lucide-react";
+import { ArrowUpIcon, LibraryBig, SquareIcon } from "lucide-react";
 const cn = (...tokens) => tokens.filter(Boolean).join(" ");
 const field="field", ghostButton="more", inkButton="ink";
 
@@ -86,9 +86,9 @@ export function MobileComposer({
       )}
 
       <div className="inputLine">
-        <button
+        {onAttach && <button
           type="button"
-          aria-label="查看原资料"
+          aria-label="助手找到的参考作品"
           onClick={onAttach}
           disabled={!onAttach}
           className={cn(
@@ -97,8 +97,8 @@ export function MobileComposer({
             "add",
           )}
         >
-          <PlusIcon size={22} />
-        </button>
+          <LibraryBig size={21} />
+        </button>}
 
         <div
           className={cn(
