@@ -1,6 +1,6 @@
 /* MobileComposer, modified from assistant-ui/assistant-ui @89174d1. See THIRD-PARTY.txt. */
 
-import type { ComponentProps } from "react";
+import {useRef,useLayoutEffect,type ComponentProps} from "react";
 import { ArrowUpIcon, PlusIcon, SquareIcon } from "lucide-react";
 const cn = (...tokens) => tokens.filter(Boolean).join(" ");
 const field="field", ghostButton="more", inkButton="ink";
@@ -43,6 +43,13 @@ export function MobileComposer({
   onStop?: () => void;
   onFocus?: () => void;
 }) {
+  const node=useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(()=>{
+    const resize=()=>{ const el=node.current; if(!el)return; el.style.height='auto';el.style.height=Math.min(120,el.scrollHeight)+'px' }
+    resize()
+    window.addEventListener('resize',resize)
+    return ()=>window.removeEventListener('resize',resize)
+  },[value])
   const isBlank = value.trim() === "";
 
   return (
@@ -97,7 +104,7 @@ export function MobileComposer({
             "textWrap",
           )}
         >
-          <textarea rows={1} maxLength={350} enterKeyHint="send" ref={node=>{if(node){node.style.height="auto";node.style.height=Math.min(120,node.scrollHeight)+"px";}}}
+          <textarea rows={1} maxLength={350} enterKeyHint="send" ref={node}
             value={value}
             onChange={(event) => onValueChange?.(event.target.value)}
             onFocus={onFocus}
@@ -111,7 +118,7 @@ export function MobileComposer({
               event.preventDefault();
               if (!running && !isBlank && onSend) onSend();
             }}
-            placeholder="补充你的要求…"
+            placeholder="补充要求或问问原因"
             aria-label="给助手发消息"
             className="typing"
           />
