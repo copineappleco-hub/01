@@ -10,7 +10,7 @@ const file=pathToFileURL(resolve('dist/index.html')).href
 try{
 const webCheck=(async()=>{
 // Optional smoke test of the already published, pinned public preview, independent of offline use.
-const pinned=null
+const pinned='e2b21c78b8fac9d8c15f9933ac139a1a3ffcd8bb'
 if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
  const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
  try{
@@ -213,6 +213,7 @@ const stateShot=async kind=>{
   console.log('Public UI '+kind+' '+jpeg.toString('base64'))
 }
 await demo.waitForTimeout(300);await stateShot('duo')
+assert.equal(await demo.locator('header span.title').evaluate(el=>getComputedStyle(el).textAlign),'center')
 await demo.locator('.pick[data-topic=Y]').click()
 await demo.waitForTimeout(260);await stateShot('chosen')
 const face=await demo.locator('style').last().textContent()

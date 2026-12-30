@@ -22,7 +22,7 @@ function Starter(){
  const question=study?'想先做哪份汇报？':'想做哪份汇报？'
  return <section className={'start picker'+(study?' duo':'')}><div className="pickBody">
  <h1>{question}</h1>
- <p>{study?'两轮各用一种回复方式。每轮挑 4 件作品，做一份 3 分钟汇报。':'选个主题，挑 4 件作品，做一份 3 分钟汇报。'}</p>
+ <p>{study?<>每轮挑 4 件作品，准备 3 分钟汇报。<br/>两轮里，助手的回复方式会有些不同。</>:'选个主题，挑 4 件作品，准备 3 分钟汇报。'}</p>
  <div className="topics" role="group" aria-label={question}>
  {items.map(k=>{
   const a=materials[k],current=k===set

@@ -310,3 +310,8 @@ progress::-moz-progress-bar{background:var(--blue)}
  .duo .pick{padding:12px;min-height:77px}.duo .pickState{font-size:.8rem;min-width:3em}
 }
 @media(max-height:520px){.picker{padding-block:7px 13px}.pickBody h1{font-size:1.2rem}.pickBody p{margin:5px 0 12px}}
+
+header>span.title{text-align:center}
+.tools button{color:#414955}
+.tools button svg{color:var(--accent)}
+.pickBody p{line-height:1.68}
