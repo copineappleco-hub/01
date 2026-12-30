@@ -1,7 +1,8 @@
 import React,{useRef,useState,useLayoutEffect} from 'react'
 import {materials,score,survey,metrics} from './logic'
 import {ChevronLeft,BookOpen,ArrowUp} from 'lucide-react'
-export const levels=7
+const query=new URLSearchParams(location.search)
+export const levels=query.get('survey')==='preview'&&query.get('points')==='5'&&!query.has('study')&&!query.has('try')?5:7
 export const prompts=['看到助手的回复时，你以为它会改什么？最后做出来的和你想的一样吗？','哪一步最顺手？有没有让你犹豫的地方？']
 const questions=['按老师的要求，最初选的哪件作品不能用？','按这个要求，最初的大纲里哪一页需要换作品？','最后做好的汇报用了哪四件作品？']
 const complete=(v,n)=>n===2?v===5||Array.isArray(v)&&v.length===4:v!=null

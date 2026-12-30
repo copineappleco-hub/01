@@ -58,7 +58,7 @@ function Outline({set,mode,active,openSource,old=false,onList}){
  <p className="endNote">{m.pitch}</p>
  </article>
 }
-const askAboutEntry='有一件作品只有入围方案，没找到展出记录。汇报里也可以用吗？'
+const askAboutEntry='这份入围方案没找到展出记录。要把它放进汇报里吗？'
 function TaskQuote({unseen=false}){
  return <aside className="brief" role="note" aria-label="老师给你的新要求">
   <small>{unseen?'老师发给你的消息 · 助手还没看到':'老师给你的新要求'}</small>
@@ -66,12 +66,12 @@ function TaskQuote({unseen=false}){
  </aside>
 }
 function Clarify(){
- const {choose,active,editing,cancel,history,study,setDraft,m}=useChat()
+ const {choose,active,editing,cancel,history,study,setDraft,m,draft}=useChat()
  return <section className="clarify" aria-label="选择汇报要求">
  {active==null&&<TaskQuote unseen={!history.some(h=>h.code<2)}/>}
  <p className="question">{editing?'想改成什么要求？':askAboutEntry}</p>
  <div className="choices">{choices.map((s,i)=><button className="option" key={s} onClick={()=>choose(i)} aria-pressed={active===i}>{s}{active===i?<Check size={16}/>:<ChevronRight size={16}/>}</button>)}</div>
- <div className="moreChoices"><button className="textButton" onClick={()=>document.querySelector('.typing')?.focus()}><PencilLine size={15}/>我有其他想法</button>
+ <div className="moreChoices"><button className="textButton" onClick={()=>{if(!draft)setDraft('我想了一下，汇报里还是');document.querySelector('.typing')?.focus()}}><PencilLine size={15}/>我有其他想法</button>
  {!study&&<button className="textButton" onClick={()=>{setDraft(m.replace);document.querySelector('.typing')?.focus()}}>试用示例消息</button>}</div>
  {editing&&<button className="textButton" onClick={cancel}>取消修改</button>}</section>
 }
@@ -91,8 +91,8 @@ function Work(){
  <button onClick={edit}><PencilLine size={16}/>{defer?'继续选择':'修改要求'}</button>
  {!!last?.stack?.length&&<button onClick={undo}><Undo2 size={16}/>撤销</button>}
  <button onClick={copy}><Copy size={15}/>复制大纲</button></div>}
- {!ask&&ready&&tab===1&&<Deck key={history.length} set={set} active={active} start={(last.page||1)-1} log={log} toast={toast} copyText={copyText} openSource={openSource}/>}
  {!ask&&ready&&committed===1&&<div className="segments compare" role="group" aria-label="对比大纲">{['修改前','修改后'].map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>changeTab(i)}>{t}</button>)}</div>}
+ {!ask&&ready&&tab===1&&<Deck key={history.length} set={set} active={active} start={(last.page||1)-1} log={log} toast={toast} copyText={copyText} openSource={openSource}/>}
  {ready&&tab===0&&<small className="oldNote">这是最初的四页，当前 PPT 不会改变。</small>}
  {ready&&tab===1?<details className="outlinePeek"><summary>查看四页大纲 <ChevronDown size={16}/></summary>{outline}</details>:outline}
  <div className="tools bottomTools"><button onClick={()=>open('sources')}><Files size={16}/>查看助手找到的 5 件作品</button></div>
@@ -324,7 +324,7 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt,
   const previous=events.current.filter(e=>e.type==='plan').at(-1)
   log('make',{page,applicable,target:applicable?output(set,1).slot:null,match:applicable&&page!==null?page===output(set,1).slot:null,msAfterPlan:previous?Date.now()-begun.current-previous.ms:null})
   update(h=>h.map((e,j)=>j===h.length-1?{...e,made:true,page}:e))
-  requestAnimationFrame(()=>{view.current?.querySelector('.deck')?.scrollIntoView({block:'start'})})
+  requestAnimationFrame(()=>{view.current?.querySelector('.answer:last-of-type .tools')?.scrollIntoView({block:'start'})})
  }
  function edit(){editFlag(true);setTab(1);log('edit')}
  function cancel(){editFlag(false);log('cancel')}
