@@ -349,7 +349,7 @@ header>span.title{text-align:center}
 .single .scale button[aria-pressed=true]{background:#191919;color:white}
 .endSurvey{padding-top:24px}
 .single .response{display:block;margin-top:17px}
-.endSurvey .jump{margin:16px auto 0;display:flex}
+.endSurvey .firstMissing{margin:16px auto 0;display:flex}
 .single .response textarea{font-size:16px;margin-top:8px;min-height:76px}
 @media(max-width:355px){.single .answers button{font-size:.84rem;padding-inline:8px}}
 @media(max-height:430px){.single .stick{position:static}}
@@ -388,3 +388,11 @@ header>span.title{text-align:center}
 
 .proposal+.tools,.tools,.segments.compare{scroll-margin-top:8px}
 .previousQuestion{margin-top:14px}
+
+.surveyTop{grid-template-columns:74px minmax(0,1fr) 74px;padding-inline:var(--side)}
+.surveyTop button{justify-content:flex-start;white-space:nowrap}
+.firstMissing{min-height:48px}
+.single{scroll-padding-top:0}
+.single button,.single textarea{scroll-margin-top:105px}
+.single .endSurvey button{scroll-margin-top:16px}
+.single .stick button{scroll-margin:0}

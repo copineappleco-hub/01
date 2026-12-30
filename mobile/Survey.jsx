@@ -29,9 +29,9 @@ export function Questions({records,progress,setProgress,leave,finish,Sheet,Outli
    return {...rec,reviewViews:f.views,picks:f.picks.slice(0,2),score:score(rec.set,f.picks),recognition:{shown:rec.pages,answer:v===5?'unsure':ok?v:null,partial:!ok?v:null,point:ok?Number(correct):null},ratings:f.ratings,...metrics(f.ratings)}
   }),notes,ms)
  }
- return <><header><button className="textButton" onClick={()=>{patch({scroll:view.current.scrollTop,elapsed:elapsed()});leave()}}>{previewOnly?'退出预览':'暂离'}</button><b>调研问卷</b><small>{total-missing.length} / {total}</small></header><progress max={total} value={total-missing.length} aria-label="已回答的选择题和评分题"/>
+ return <><header className="surveyTop"><button className="textButton" onClick={()=>{patch({scroll:view.current.scrollTop,elapsed:elapsed()});leave()}}>{previewOnly?'退出预览':'暂离'}</button><b>调研问卷</b><small>{total-missing.length} / {total}</small></header><progress max={total} value={total-missing.length} aria-label="已回答的选择题和评分题"/>
  <section className="stage survey single" ref={view}>
- {previewOnly&&<p className="demoOnly">问卷预览 · 这里用两份示例汇报，填写内容不会计入研究。</p>}
+ {previewOnly&&<p className="demoOnly">示例问卷 · 试填内容不会计入研究。</p>}
  <p className="fine">先回想两次汇报，再分别打分。可以回看，也可以跳题。</p>
  {blocks.map(key=>keys.map(idx=>{
  const rec=records[idx],a=materials[rec.set],form=forms[idx],p=form.picks,check=key==='picks'
@@ -60,7 +60,7 @@ export function Questions({records,progress,setProgress,leave,finish,Sheet,Outli
  }))}
  <section className="endSurvey"><h2>还有想说的吗？</h2><small>选填，不用写姓名或联系方式。</small>
  {prompts.map((q,n)=><label className="response" key={q}>{q}<textarea value={notes[n]} maxLength={500} onChange={e=>patch({notes:notes.map((s,k)=>k===n?e.target.value:s)})} placeholder="写一两句就好"/></label>)}
- {missing.length>0&&<button className="textButton jump" onClick={jump}><ArrowUp size={16}/>还有 {missing.length} 题没答，回去看看</button>}
+ {missing.length>0&&<button className="textButton firstMissing" onClick={jump}><ArrowUp size={16}/>还有 {missing.length} 题没答，回去看看</button>}
  <button className="dark full" onClick={submit}>{previewOnly?'结束预览':missing.length?'跳过未答题并完成':'完成问卷'}</button></section>
  </section>
  {overlay&&<Sheet key={String(sheet)} name={typeof sheet==='number'?m.data[sheet][0]:sheet==='index'?m.name:sheet==='old'?'最初的大纲':'最后的大纲'} close={()=>show(null)}>
