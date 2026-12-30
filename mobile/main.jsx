@@ -29,6 +29,8 @@ function Outline({set,mode,active,openSource,old=false}){
  const m=materials[set],doc=output(set,old?null:active)
  return <article className="document" aria-label={old?'最初的大纲':'现在的大纲'}>
  <div className="docTitle"><FileText size={16}/>汇报大纲 · 4 页 · 3 分钟</div><h2>{m.title}</h2>
+ <details className="roster" key={doc.ids.join('-')}><summary>{old?'最初选的作品':'这份大纲用到的作品'} · 4 <ChevronDown size={15}/></summary>
+ {doc.paras.map(({id},i)=><button key={id} onClick={()=>openSource(id)}><span>第 {i+1} 页</span>{m.data[id][0]}<ChevronRight size={15}/></button>)}</details>
  {doc.paras.map(({id,topic},i)=>{
  const d=m.data[id]
  return <section className="para" key={i}><small>第 {i+1} 页　·　45 秒</small><h3>{topic}</h3>
@@ -58,7 +60,7 @@ function Work(){
  {active===1&&<div className="segments compare" role="group" aria-label="对比大纲">{['修改前','修改后'].map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>changeTab(i)}>{t}</button>)}</div>}
  {active===1&&tab===0&&<small className="oldNote">正在对照最初的四页，当前版本没有改变。</small>}
  <Outline set={set} mode={mode} active={active} openSource={openSource} old={tab===0&&active===1}/>
- <div className="tools bottomTools"><button onClick={()=>open('sources')}><Files size={16}/>助手找到的参考作品</button></div>
+ <div className="tools bottomTools"><button onClick={()=>open('sources')}><Files size={16}/>查看助手找到的 5 件作品</button></div>
  {study&&!editing&&tab===1&&(active!=null||defer)&&<footer className="advance"><button className="dark full" onClick={done}>{round===1?'开始下一份汇报':'进入调研问卷'}<ChevronRight size={17}/></button></footer>}
  {active===1&&tab===0&&<button className="ghost full" onClick={()=>changeTab(1)}>回到修改后的大纲</button>}
  </>
@@ -276,7 +278,7 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}
  return <cx.Provider value={c}>
  <div className={'chatCanvas'+(sheet==='menu'?' shifted':'')} onTouchStart={e=>{const a=e.touches[0];gesture.current=e.touches.length===1&&a.clientX>18&&a.clientX<100&&!e.target.closest('textarea,input,.rail,button')?a:null}} onTouchEnd={swipe} onTouchCancel={()=>{gesture.current=null}}>
  <header><IconButton label="菜单" onClick={()=>open('menu')}><Menu size={22}/></IconButton>
- <button className="title" onClick={()=>open('task')}>{phase==='start'?'新对话':m.name}<ChevronDown size={14}/></button>
+ <button className="title" aria-label={'查看汇报要求，'+m.name} onClick={()=>open('task')}>{m.name}<ChevronDown size={14}/></button>
  <IconButton label="新对话" onClick={()=>{if(phase==='start'&&draft===m.initial){view.current?.scrollTo(0,0);document.querySelector('.typing')?.focus();return}open('restart')}}><SquarePen size={20}/></IconButton></header>
  <Thread/></div>
  {sheet!==null&&<Sheet key={String(sheet)} side={sheet==='menu'} name={name} close={()=>open(null)}>
@@ -299,7 +301,7 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}
  {sheet==='full'&&<ScreenHelp/>}
  {sheet==='task'&&<><p>{m.about}</p><p className="detail">{showRule?rule:'准备一份 3 分钟的汇报。老师提出新要求后，看看助手改了哪些地方，哪些没动。'}</p></>}
  {sheet==='gallery'&&<Gallery set={set} open={openSource}/>}
- {sheet==='sources'&&<Sources defaultOpen><SourcesTrigger count={5}>初选 4 件 · 备选 1 件<ChevronDown className="rotate" size={16}/></SourcesTrigger><SourcesContent>{m.data.map(([t,f],i)=><Source key={i} onClick={()=>openSource(i)}><Thumb set={set} id={i}/><span>{t}{i===4?' · 备选':''}<small>{f}</small></span><ChevronRight size={16}/></Source>)}</SourcesContent></Sources>}
+ {sheet==='sources'&&<Sources defaultOpen><SourcesTrigger count={5}>初选 4 件 · 备选 1 件<ChevronDown className="rotate" size={16}/></SourcesTrigger><SourcesContent>{m.data.map(([t,f],i)=><Source key={i} onClick={()=>openSource(i)}><Thumb set={set} id={i}/><span>{t}{showRule?(doc.ids.includes(i)?' · 已选':' · 未选'):(i===4?' · 备选':'')}<small>{f}</small></span><ChevronRight size={16}/></Source>)}</SourcesContent></Sources>}
  {typeof sheet==='number'&&<><small>{m.data[sheet][1]}</small><p className="detail">{m.data[sheet][2]}</p><button className="ghost" onClick={()=>open('sources')}>看助手找到的 5 件作品</button>{parentSheet.current==='gallery'&&<button className="textButton full" onClick={()=>open('gallery')}>回到灵感集</button>}</>}
  {sheet==='prompt'&&<><p>这次可以请助手找作品、整理汇报。试试下面这条消息，也可以关掉这里自己改。</p><button className="dark full" onClick={()=>{setDraft(phase==='start'?m.initial:m.prompt);open(null)}}>使用预设消息</button></>}
  {sheet==='help'&&<><p>我还没听懂。你可以接着改，也可以选一句。</p>{[...choices,'为什么这样选？','开场怎么讲？'].map(s=><button className="menuRow" key={s} onClick={()=>{setDraft(s);open(null)}}>{s}</button>)}</>}

@@ -74,6 +74,10 @@ await Promise.all([402,320,430,375,360,390].map(async width=>{
  await page.locator('.compare').waitFor()
  const rows=page.locator('.para'),expected=output(set,1),slot=expected.slot-1
  assert.equal(await rows.count(),4)
+ await page.locator('.roster summary').click()
+ assert.equal(await page.locator('.roster button').count(),4)
+ assert((await page.locator('.roster button').nth(slot).innerText()).includes(expected.alt))
+ await page.locator('.roster summary').click()
  await page.waitForTimeout(1350)
  const body=await rows.nth(slot).innerText()
  assert(body.includes(expected.alt)&&body.includes(materials[set].tips[4]))
