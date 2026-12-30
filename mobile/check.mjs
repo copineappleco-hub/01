@@ -26,7 +26,7 @@ for(const config of ['AX','AY','BX','BY']){
 }
 assert.equal(metrics([1,null,3,7,6,5,1,2,3]).usefulness,null)
 console.log('PASS 32 data paths, 196 scores, missing ratings, four orders')
-for(const width of [402,320,430,375]){
+await Promise.all([402,320,430,375].map(async width=>{
  const page=await browser.newPage({viewport:{width,height:width===320?665:874},isMobile:true,hasTouch:true,offline:true})
  page.setDefaultTimeout(5500)
  const errors=[]
@@ -74,50 +74,7 @@ for(const width of [402,320,430,375]){
  assert.deepEqual(errors,[])
  console.log('PASS',width,mode,set,'sources, pause, defer, filter, edit, undo, switch without losing input, keyboard viewport')
  await page.close()
-}
-const page=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
-page.setDefaultTimeout(5200)
-page.on('pageerror',e=>console.error('pageError',e.message))
-await page.goto(file+'?study=1')
-const click=async name=>await page.getByRole('button',{name,exact:true}).first().click()
-await page.locator('input').fill('1')
-await click('同意并开始')
-for(let r=0;r<2;r++){
- await click('发送')
- await page.locator('.ideas').waitFor()
- await click('发送')
- if(!r)await page.locator('.choices').waitFor()
- await page.locator('textarea').fill('只看有展出记录的')
- await click('发送')
- await page.locator('.compare').waitFor()
- await click('完成')
- await click(r===0?'完成第一轮':'完成第二轮')
- if(!r){assert.equal(await page.locator('.survey').count(),0);await click('开始第二轮')}
-}
-await click('进入调研问卷')
-for(let i=0;i<6;i++){
- if(i===0){await click('回看这轮');await click('最后的大纲');await click('关闭')}
- if(i===3){await click('暂离');await click('继续调研问卷');await click('跳过此题');continue}
- await page.locator('.answers button').nth([1,2,3,2,1,3][i]).click()
- await click('下一题')
-}
-for(let i=6;i<12;i++){
- for(let k=0;k<3;k++)if(i!==6||k!==0)await page.locator('.scale').nth(k).locator('button').nth(3).click()
- await click('下一页')
-}
-await click('完成问卷')
-const saved=page.waitForEvent('download')
-await click('保存本次记录')
-const data=JSON.parse(readFileSync(await (await saved).path(),'utf8'))
-assert.equal(data.records.length,2)
-assert.equal(data.records[0].score.total,2)
-assert.equal(data.records[0].recognition.point,1)
-assert.equal(data.records[0].usefulness,null)
-assert.equal(data.records[1].score.total,null)
-assert.equal(data.records[1].ease,4)
-assert(data.records.every(r=>r.chosen===1&&r.keptFromOriginal===3&&r.remaining===4))
-console.log('PASS paired pilot, early input, deferred survey, review, resume, skipped answers, JSON export')
-await page.close()
+}))
 // Exercise a saved, unpopulated single-file copy. No typed text or answers may be in it.
 const demo=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
 demo.setDefaultTimeout(5000)
@@ -161,6 +118,53 @@ assert(!(await copy.content()).includes('do-not-export-this-string'))
 console.log('PASS offline export & reopen')
 await demo.close()
 await copy.close()
+const page=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
+page.setDefaultTimeout(5200)
+page.on('pageerror',e=>console.error('pageError',e.message))
+await page.goto(file+'?study=1')
+const click=async name=>await page.getByRole('button',{name,exact:true}).first().click()
+await page.locator('input').fill('1')
+await click('同意并开始')
+for(let r=0;r<2;r++){
+ await click('发送')
+ await page.locator('.ideas').waitFor()
+ await click('发送')
+ if(!r)await page.locator('.choices').waitFor()
+ await page.locator('textarea').fill('只看有展出记录的')
+ await click('发送')
+ await page.locator('.compare').waitFor()
+ await click('完成')
+ await click(r===0?'完成第一轮':'完成第二轮')
+ if(!r){assert.equal(await page.locator('.survey').count(),0);await click('开始第二轮')}
+}
+await click('进入调研问卷')
+for(let i=0;i<6;i++){
+ if(i===0){await click('回看这轮');await click('最后的大纲');await click('关闭')}
+ if(i===3){await click('暂离');await click('继续调研问卷');await click('跳过此题');continue}
+ console.log('Verify question',i,(await page.locator('h2').first().innerText()).slice(0,38))
+ const option=page.locator('.answers button').nth([1,2,3,2,1,3][i])
+ await option.click()
+ console.log('Picked',i,await option.getAttribute('aria-pressed'),await page.locator('.answers [aria-pressed="true"]').allTextContents())
+ if(await page.locator('.navActions .dark').isDisabled())console.log('Unexpected state',await page.locator('body').innerText())
+ await click('下一题')
+}
+for(let i=6;i<12;i++){
+ for(let k=0;k<3;k++)if(i!==6||k!==0)await page.locator('.scale').nth(k).locator('button').nth(3).click()
+ await click('下一页')
+}
+await click('完成问卷')
+const saved=page.waitForEvent('download')
+await click('保存本次记录')
+const data=JSON.parse(readFileSync(await (await saved).path(),'utf8'))
+assert.equal(data.records.length,2)
+assert.equal(data.records[0].score.total,2)
+assert.equal(data.records[0].recognition.point,1)
+assert.equal(data.records[0].usefulness,null)
+assert.equal(data.records[1].score.total,null)
+assert.equal(data.records[1].ease,4)
+assert(data.records.every(r=>r.chosen===1&&r.keptFromOriginal===3&&r.remaining===4))
+console.log('PASS paired pilot, early input, deferred survey, review, resume, skipped answers, JSON export')
+await page.close()
 // Optional smoke test of the already published, pinned public preview, independent of offline use.
 if(false&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
  const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})

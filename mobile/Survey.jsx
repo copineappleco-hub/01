@@ -33,9 +33,9 @@ export function Questions({records,progress,setProgress,leave,finish,Sheet,Outli
  <div className="line"><small>{i<12?'第 '+(round+1)+' 轮 · '+m.short+' · ':''}{chooseTitle}</small>
  {i<12&&<button className="textButton" onClick={()=>{log('open');show('index')}}><BookOpen size={16}/>回看这轮</button>}</div>
  {i<6?<><h2>{questions[j]}</h2>
- <div className="answers">{opts[j].map((s,k)=><button key={s} aria-pressed={a[j]===k} onClick={()=>mark('picks',j,a[j]===k?null:k)}>{s}</button>)}</div>
+ <div className="answers" key={i}>{opts[j].map((s,k)=><button key={s} aria-pressed={a[j]===k} onClick={()=>mark('picks',j,k)}>{s}</button>)}</div>
  <div className="navActions"><button className="dark" disabled={a[j]==null} onClick={()=>change(i+1)}>下一题</button>
- <div className="line"><button className="textButton" onClick={()=>i?change(i-1):change(0,true)}>{i?'上一题':'返回'}</button><button className="textButton" disabled={a[j]!=null} onClick={()=>change(i+1)}>跳过此题</button></div></div></>:i<12?<><p className="fine">回想「{m.name}」这次对话。点数字打分，再点一次可取消。不适用的题可以留空。</p>
+ <div className="line"><button className="textButton" onClick={()=>i?change(i-1):change(0,true)}>{i?'上一题':'返回'}</button><button className="textButton" onClick={()=>a[j]!=null?mark('picks',j,null):change(i+1)}>{a[j]!=null?'取消选择':'跳过此题'}</button></div></div></>:i<12?<><p className="fine">回想「{m.name}」这次对话。点数字打分，再点一次可取消。不适用的题可以留空。</p>
  <div className="line scaleKey"><small>1 非常不同意</small><small>4 中立</small><small>7 非常同意</small></div>
  {survey.slice(j*3,j*3+3).map((q,k)=>{const n=j*3+k;return <section key={n} className="rating"><p>{q}</p><div className="scale" role="group" aria-label={q}>{[1,2,3,4,5,6,7].map(v=><button key={v} aria-pressed={form.ratings[n]===v} onClick={()=>mark('ratings',n,form.ratings[n]===v?null:v)}>{v}</button>)}</div></section>})}</>:<>
  <p className="fine">两轮都可以说。选填，请不要留下姓名或联系方式。</p>
