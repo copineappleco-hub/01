@@ -176,7 +176,7 @@ await page.close()
 if(process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
  const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
  try{
-  const resp=await live.goto('https://rawcdn.githack.com/copineappleco-hub/01/d72578e0e657e47f1abe1237e6320b8a32dee8cd/preview/index.html?v=B',{waitUntil:'domcontentloaded',timeout:13000})
+  const resp=await live.goto('https://rawcdn.githack.com/copineappleco-hub/01/f9073c3daaf404e37fbefda31ede6a3b5e6789af/preview/index.html?v=B',{waitUntil:'domcontentloaded',timeout:13000})
   const content=await live.locator('body').innerText({timeout:3000})
   console.log('Public preview status',resp.status(),content.slice(0,260).replace(/\s+/g,' '))
   if(!await live.locator('.start').count() && content.includes('One more step') && new URL(live.url()).hostname==='rawcdn.githack.com'){
@@ -190,6 +190,22 @@ if(process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
   await live.getByRole('button',{name:'只用有展出记录的作品',exact:true}).click({timeout:4500})
   await live.locator('.paired').waitFor({timeout:5000})
   console.log('PASS public preview served and B interactive')
+  for(const dest of ['?v=A','?v=A&set=Y','?study=1']){
+    await live.goto(live.url().split('?')[0]+dest,{waitUntil:'domcontentloaded',timeout:14000})
+    if(await live.getByText('Open the page',{exact:true}).count()){
+     await live.getByText('Open the page',{exact:true}).click()
+    }
+    if(dest.includes('study')){
+      await live.locator('input').fill('2',{timeout:5500})
+      await live.getByRole('button',{name:'同意并开始',exact:true}).click({timeout:4000})
+      await live.getByText(materials.Y.title,{exact:true}).waitFor({timeout:5000})
+      console.log('PASS public pilot invitation to counterbalanced first task')
+    }else{
+      await live.getByText(materials[dest.includes('set=Y')?'Y':'X'].title,{exact:true}).waitFor({timeout:5000})
+      console.log('PASS public A',dest)
+    }
+  }
+
  }catch(e){console.log('Public preview verification pending:',String(e).slice(0,190))}
  await live.close()
 }
