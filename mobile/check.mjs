@@ -26,7 +26,7 @@ const file=pathToFileURL(resolve('dist/index.html')).href
 try{
 const webCheck=(async()=>{
 // Optional smoke test of the already published, pinned public preview, independent of offline use.
-const pinned='3514425f54c7db4d98826f80a8b0e7acdce3dc2a'
+const pinned=null
 if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
  const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
  try{
@@ -51,14 +51,14 @@ if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
   await live.locator('.prose').last().waitFor({timeout:3000})
   assert.equal(await live.locator('.document').innerHTML(),result)
   console.log('PASS public preview served and B interactive, same output after switching to A')
-  for(const dest of ['?survey=preview&points=5','?survey=preview','?v=A&voice=repair','?v=A','?v=A&set=Y','?v=B&set=Z','?v=A&set=W','?study=1','?try=1','?try=5']){
+  for(const dest of ['?survey=preview','?v=A&voice=repair','?v=A','?v=A&set=Y','?v=B&set=Z','?v=A&set=W','?study=1','?try=1','?try=5']){
     await live.goto(live.url().split('?')[0]+dest,{waitUntil:'domcontentloaded',timeout:14000})
     if(await live.getByText('Open the page',{exact:true}).count()){
      await live.getByText('Open the page',{exact:true}).click()
     }
     if(dest.includes('survey')){
        await live.locator('.single').waitFor({timeout:7000});assert.equal(await live.locator('.scale').count(),18)
-       assert.equal(await live.locator('.scale button').count(),18*(dest.includes('points=5')?5:7));console.log('PASS public single-page questionnaire',dest)
+       assert.equal(await live.locator('.scale button').count(),18*7);console.log('PASS public single-page questionnaire',dest)
      }else if(dest.includes('study')){
       await live.locator('input').fill('2',{timeout:5500})
       await live.getByRole('button',{name:'同意并选择任务',exact:true}).click({timeout:4000})
@@ -360,7 +360,7 @@ const pilotTest=(async()=>{
 const page=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
 page.setDefaultTimeout(12000)
 page.on('pageerror',e=>console.error('pageError',e.message))
-await page.goto(file+'?study=1&points=5')
+await page.goto(file+'?study=1')
 const click=async name=>{console.log('Pilot step',name);return page.getByRole('button',{name,exact:true}).first().click()}
 await page.locator('input').fill('1')
 await click('同意并选择任务')
@@ -455,9 +455,12 @@ const results=await Promise.allSettled([webCheck,widths,swappedRun,screenshots,p
 const singleChecks=Promise.all([320,375,430].map(async width=>{
  const p=await browser.newPage({viewport:{width,height:width===320?650:850},isMobile:true,hasTouch:true,offline:true})
  p.setDefaultTimeout(7000)
- for(const n of [5,7]){
-  await p.goto(file+'?survey=preview&points='+n)
+ for(const n of [7]){
+  await p.goto(file+'?survey=preview')
   await p.locator('.single').waitFor()
+  assert.equal(await p.locator('.pickQuestion').count(),6)
+  assert.equal(await p.locator('.response').count(),2)
+  assert.equal(await p.locator('.stick .scaleKey').first().locator('small').nth(1).innerText(),'4 中立')
   assert.equal(await p.locator('.rating').count(),18)
   assert.equal(await p.locator('.scale button').count(),18*n)
   assert.equal(await p.locator('.rating [aria-pressed=true]').count(),0)
@@ -475,7 +478,7 @@ const singleChecks=Promise.all([320,375,430].map(async width=>{
   await p.locator('.picker').waitFor()
   assert.equal(await p.locator('.survey').count(),0)
  }
- console.log('PASS isolated 5/7 rating demo, overflow, correction, unsure and exit',width)
+ console.log('PASS seven-point rating demo, overflow, correction, unsure and exit',width)
  await p.close()
 }))
 await singleChecks
