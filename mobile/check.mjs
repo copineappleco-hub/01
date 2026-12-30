@@ -1,0 +1,73 @@
+import {chromium} from 'playwright-core'
+import {existsSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import assert from 'node:assert/strict'
+import {output,score,materials} from './logic.js'
+const chrome=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].find(existsSync)
+const browser=await chromium.launch({executablePath:chrome,headless:true})
+const file=pathToFileURL(resolve('dist/index.html')).href
+try{
+for(const width of [402,320,430,375]){
+ const page=await browser.newPage({viewport:{width,height:width===320?665:874},isMobile:true,hasTouch:true,offline:true})
+ page.setDefaultTimeout(3900)
+ const errors=[]
+ page.on('pageerror',e=>{errors.push(e.message);console.error('pageError',e.message)})
+ const mode=width===320||width===402?'A':'B',set=width===402||width===430?'X':'Y'
+ const click=async text=>await page.getByRole('button',{name:text,exact:true}).first().click()
+ const expect=async txt=>page.getByText(txt,{exact:false}).first().waitFor({state:'visible'})
+ const fits=async()=>assert.ok(await page.evaluate(()=>[document.documentElement,document.querySelector('.scroll')].filter(Boolean).every(e=>e.scrollWidth<=e.clientWidth+1)))
+ await page.goto(file+'?v='+mode+'&set='+set)
+ await expect('准备一段班会发言')
+ await fits()
+ await page.locator('.sourceToggle').click()
+ await page.locator('.srcLine').first().click()
+ await click('关闭')
+ await click('发送')
+ await click('停止')
+ await click('发送')
+ await expect('我先把这四个例子')
+ await fits()
+ await click('我再想想');if(mode==='B')await click('确认')
+ await click('继续选择')
+ await click('只讲已经做出来的')
+ if(mode==='B'){await expect('4 个例子');await click('确认')}
+ await expect('3 个例子')
+ await expect('这一段还缺一个例子')
+ await fits()
+ await click('讲哪些例子')
+ assert.equal(await page.locator('.fileRow').count(),3)
+ await click('修改要求')
+ await click('草图也讲');if(mode==='B')await click('确认')
+ await expect('4 个例子')
+ await click('撤销')
+ await expect('3 个例子')
+ await click('整理好了')
+ await expect('哪个例子不该讲')
+ assert.equal(score(set,[materials[set].target,output(set,1).slot-1]).total,2)
+ assert.deepEqual(errors,[])
+ console.log('PASS',width,mode,set,'offline, sources, stop, defer, filter, edit, undo, review')
+ await page.close()
+}
+const page=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
+page.setDefaultTimeout(4300)
+await page.goto(file+'?study=1')
+const click=async name=>await page.getByRole('button',{name,exact:true}).first().click()
+await page.locator('input').fill('1')
+await click('同意并开始')
+for(let r=0;r<2;r++){
+ await click('发送')
+ await page.locator('.choices').waitFor()
+ await page.locator('textarea').fill('不要草图')
+ await click('发送')
+ if(r===1)await click('确认')
+ await click('整理好了')
+ for(let i=0;i<11;i++){
+ await page.locator(i<2?'.answers button':'.scale button').first().click()
+ await click(i===10?'完成':'下一题')
+ }
+ if(!r)await click('开始第二轮')
+}
+await page.getByText('两轮都完成了').waitFor()
+console.log('PASS paired study via typed answer')
+}finally{await browser.close()}

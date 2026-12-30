@@ -1,0 +1,143 @@
+/* MobileComposer, modified from assistant-ui/assistant-ui @89174d1. See THIRD-PARTY.txt. */
+
+import type { ComponentProps } from "react";
+import { ArrowUpIcon, PlusIcon, SquareIcon } from "lucide-react";
+const cn = (...tokens) => tokens.filter(Boolean).join(" ");
+const field="field", ghostButton="more", inkButton="ink";
+
+export function MobileComposer({
+  value,
+  keyboardOpen,
+  running,
+  actions,
+  onAction,
+  onAttach,
+  onValueChange,
+  onSend,
+  onStop,
+  onFocus,
+  className,
+  ...props
+}: Omit<
+  ComponentProps<"div">,
+  | "children"
+  | "value"
+  | "keyboardOpen"
+  | "running"
+  | "actions"
+  | "onAction"
+  | "onAttach"
+  | "onValueChange"
+  | "onSend"
+  | "onStop"
+  | "onFocus"
+> & {
+  value: string;
+  keyboardOpen: boolean;
+  running: boolean;
+  actions: readonly string[];
+  onAction?: (action: string) => void;
+  onAttach?: () => void;
+  onValueChange?: (value: string) => void;
+  onSend?: () => void;
+  onStop?: () => void;
+  onFocus?: () => void;
+}) {
+  const isBlank = value.trim() === "";
+
+  return (
+    <div
+      data-slot="mobile-composer"
+      className={cn(
+        "composer",
+        keyboardOpen ? "focused" : "",
+        className,
+      )}
+
+      {...props}
+    >
+      {!keyboardOpen && actions.length>0 && (
+        <div className="suggestions">
+          {actions.map((action) => (
+            <button
+              key={action}
+              type="button"
+              onClick={() => onAction?.(action)}
+              disabled={!onAction}
+              className={cn(
+                "disabled:pointer-events-none",
+                field,
+                "suggestion",
+              )}
+            >
+              {action}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="inputLine">
+        <button
+          type="button"
+          aria-label="查看原资料"
+          onClick={onAttach}
+          disabled={!onAttach}
+          className={cn(
+            ghostButton,
+            field,
+            "add",
+          )}
+        >
+          <PlusIcon size={22} />
+        </button>
+
+        <div
+          className={cn(
+            field,
+            "textWrap",
+          )}
+        >
+          <textarea rows={1} maxLength={350} enterKeyHint="send" ref={node=>{if(node){node.style.height="auto";node.style.height=Math.min(120,node.scrollHeight)+"px";}}}
+            value={value}
+            onChange={(event) => onValueChange?.(event.target.value)}
+            onFocus={onFocus}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey) return;
+              if (
+                event.nativeEvent.isComposing ||
+                event.nativeEvent.keyCode === 229
+              )
+                return;
+              event.preventDefault();
+              if (!running && !isBlank && onSend) onSend();
+            }}
+            placeholder="补充你的要求…"
+            aria-label="给助手发消息"
+            className="typing"
+          />
+          
+        </div>
+
+        {(onSend || onStop) && (
+          <button
+            type="button"
+            aria-label={running ? "停止" : "发送"}
+            onClick={running ? onStop : onSend}
+            disabled={running ? !onStop : !onSend || isBlank}
+            className={cn(
+              inkButton,
+              "send",
+            )}
+          >
+            {running ? (
+              <SquareIcon size={14} fill="currentColor" />
+            ) : (
+              <ArrowUpIcon size={21} strokeWidth={2.35} />
+            )}
+          </button>
+        )}
+      </div>
+
+    </div>
+  );
+}
