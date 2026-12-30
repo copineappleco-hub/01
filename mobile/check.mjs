@@ -10,7 +10,7 @@ const file=pathToFileURL(resolve('dist/index.html')).href
 try{
 const webCheck=(async()=>{
 // Optional smoke test of the already published, pinned public preview, independent of offline use.
-const pinned='a362df7dbc33412cb53739cc43b74f38e0208491'
+const pinned='aca9234014b36590ba51afa384f7cf3aa97927a4'
 if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
  const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
  try{
@@ -27,8 +27,13 @@ if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
   await live.getByRole('button',{name:'发送',exact:true}).click()
   await live.getByRole('button',{name:'只用有展出记录的作品',exact:true}).click({timeout:7900})
   await live.locator('.compare').waitFor({timeout:8500})
-  console.log('PASS public preview served and B interactive')
-  for(const dest of ['?v=A','?v=A&set=Y','?study=1']){
+  const result=await live.locator('.document').innerHTML()
+  await live.getByRole('button',{name:'菜单',exact:true}).click()
+  await live.locator('.switcher button').first().click()
+  await live.locator('.prose').last().waitFor({timeout:3000})
+  assert.equal(await live.locator('.document').innerHTML(),result)
+  console.log('PASS public preview served and B interactive, same output after switching to A')
+  for(const dest of ['?v=A','?v=A&set=Y','?v=B&set=Z','?v=A&set=W','?study=1']){
     await live.goto(live.url().split('?')[0]+dest,{waitUntil:'domcontentloaded',timeout:14000})
     if(await live.getByText('Open the page',{exact:true}).count()){
      await live.getByText('Open the page',{exact:true}).click()
@@ -39,8 +44,8 @@ if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
       await live.getByText(materials.Y.title,{exact:true}).waitFor({timeout:5000})
       console.log('PASS public pilot invitation to counterbalanced first task')
     }else{
-      await live.getByText(materials[dest.includes('set=Y')?'Y':'X'].title,{exact:true}).waitFor({timeout:5000})
-      console.log('PASS public A',dest)
+      await live.getByText(materials[new URLSearchParams(dest).get('set')||'X'].title,{exact:true}).waitFor({timeout:5000})
+      console.log('PASS public theme',dest)
     }
   }
 
@@ -232,6 +237,12 @@ for(let r=0;r<2;r++){
   await page.locator('.roster summary').click()
   await page.locator('.roster button').first().click()
   await click('关闭')
+  await page.locator('textarea').fill('可以给这个汇报配一个封面吗')
+  await click('发送')
+  await page.locator('dialog').waitFor()
+  await click('关闭')
+  assert.equal(await page.locator('textarea').inputValue(),'可以给这个汇报配一个封面吗')
+  await page.locator('textarea').fill('')
  }
  await click(r===0?'开始下一份汇报':'进入调研问卷')
  if(!r){assert.equal(await page.locator('.survey').count(),0);await page.locator('.start').waitFor()}
