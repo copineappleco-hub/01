@@ -2,11 +2,12 @@ import React,{useRef,useState,useLayoutEffect} from 'react'
 import {materials,score,survey,metrics} from './logic'
 import {ChevronLeft,BookOpen,ArrowUp} from 'lucide-react'
 const query=new URLSearchParams(location.search)
-export const levels=query.get('survey')==='preview'&&query.get('points')==='5'&&!query.has('study')&&!query.has('try')?5:7
+export const levels=7
 export const prompts=['看到助手的回复时，你以为它会改什么？最后做出来的和你想的一样吗？','哪一步最顺手？有没有让你犹豫的地方？']
 const questions=['按老师的要求，最初选的哪件作品不能用？','按这个要求，最初的大纲里哪一页需要换作品？','最后做好的汇报用了哪四件作品？']
 const complete=(v,n)=>n===2?v===5||Array.isArray(v)&&v.length===4:v!=null
 export function Questions({records,progress,setProgress,leave,finish,Sheet,Outline,previewOnly=false}){
+ const count=previewOnly&&query.get('points')==='5'?5:levels
  const {forms,notes}=progress
  const patch=data=>setProgress(prev=>({...prev,...data}))
  const [overlay,show]=useState(null),view=useRef(null),start=useRef(Date.now()),nodes=useRef(new Map())
@@ -46,14 +47,14 @@ export function Questions({records,progress,setProgress,leave,finish,Sheet,Outli
  <div className="stick">
  <div className="line"><div><small>第 {idx+1} 轮 · {check?'核对汇报':'使用感受'}</small><h2>{a.name}</h2></div>
  <button className="textButton" onClick={()=>open(idx,'index',key)} aria-label={'回看第 '+(idx+1)+' 轮'}><BookOpen size={16}/>回看</button></div>
- {!check&&<div className="line scaleKey"><small>1 非常不同意</small><small>{(levels+1)/2} 中立</small><small>{levels} 非常同意</small></div>}
+ {!check&&<div className="line scaleKey"><small>1 非常不同意</small><small>{(count+1)/2} 中立</small><small>{count} 非常同意</small></div>}
  </div>
  {(check?questions:survey).map((q,n)=>{
  const id=[idx,key,n].join('-')
  return <section key={id} ref={el=>{if(el)nodes.current.set(id,el);else nodes.current.delete(id)}} tabIndex={-1} className={check?'pickQuestion':'rating'}>
  <p id={id}>{q}</p>
  {check?<>{n===2&&<small>{p[2]===5?'已选不确定':'多选 · 已选 '+picked.length+' / 4 件'}{picked.length===4?'，再点一次可取消':''}</small>}
- <div className={'answers'+(n===1?' fullRows':'')} role="group" aria-labelledby={id}>{opts[n].map((s,k)=><button key={s} aria-pressed={n===2&&k!==5?picked.includes(order[k]):p[n]===k} disabled={n===2&&picked.length===4&&k!==5&&!picked.includes(order[k])} onClick={()=>pick(n,k)}>{s}</button>)}</div></>:<div className="scale" role="group" aria-labelledby={id} style={{'--levels':levels}}>{Array.from({length:levels},(_,i)=>i+1).map(v=><button key={v} aria-pressed={form.ratings[n]===v} onClick={()=>mark(idx,'ratings',n,form.ratings[n]===v?null:v)}>{v}</button>)}</div>}
+ <div className={'answers'+(n===1?' fullRows':'')} role="group" aria-labelledby={id}>{opts[n].map((s,k)=><button key={s} aria-pressed={n===2&&k!==5?picked.includes(order[k]):p[n]===k} disabled={n===2&&picked.length===4&&k!==5&&!picked.includes(order[k])} onClick={()=>pick(n,k)}>{s}</button>)}</div></>:<div className="scale" role="group" aria-labelledby={id} style={{'--levels':count}}>{Array.from({length:count},(_,i)=>i+1).map(v=><button key={v} aria-pressed={form.ratings[n]===v} onClick={()=>mark(idx,'ratings',n,form.ratings[n]===v?null:v)}>{v}</button>)}</div>}
  </section>
  })}
  </section>
