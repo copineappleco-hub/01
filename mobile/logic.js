@@ -178,6 +178,15 @@ Object.assign(materials,{
 export const rule='老师说，只用有公开展出记录的作品。'
 export const choices=['入围方案也可以用','只用有展出记录的作品','我再想想']
 export const schedules=[['AX','BY'],['BY','AX'],['AY','BX'],['BX','AY'],['AZ','BW'],['BW','AZ'],['AW','BZ'],['BZ','AW']]
+// Keep the assigned response order independent of the chosen topic order.
+export function planRounds(id,first){
+ const index=(Math.max(1,Number(id)||1)-1)%schedules.length
+ const assigned=schedules[index]
+ const offered=assigned.map(x=>x[1])
+ const selected=offered.includes(first)?first:offered[0]
+ const other=offered.find(k=>k!==selected)
+ return {offered,selected,order:[selected,other],sequence:[assigned[0][0]+selected,assigned[1][0]+other]}
+}
 export const survey=['助手帮我挑出了符合要求的作品。','助手让我看出了大纲里哪里需要改。','用它整理这份大纲能省时间。','我很快就知道怎么回答助手的问题。','我能轻松告诉它哪些作品可以用。','从找作品到改大纲，整个过程很顺手。','回答助手的问题前，我就知道初稿里有没有算上入围方案。','想换个要求时，我知道去哪里改。','我能看出大纲里哪些地方跟着我的选择变了。']
 export function classify(v){
  const t=v.replace(/[\s，。！、？!?]/g,'')

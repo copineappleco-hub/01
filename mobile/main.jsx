@@ -4,7 +4,7 @@ import {AssistantRuntimeProvider,useExternalStoreRuntime,ThreadPrimitive,Message
 import {Menu,SquarePen,Bookmark,ChevronRight,ChevronDown,Check,Plus,X,Files,Clipboard,ChevronLeft,PencilLine,Undo2,Copy,FileText,Ellipsis,SlidersHorizontal,Download,RotateCcw,Maximize,Images,ArrowDown,Speech,CheckCircle2} from 'lucide-react'
 import {Sources,SourcesContent,SourcesTrigger,Source} from './Sources'
 import {MobileComposer} from './MobileComposer'
-import {materials,survey,schedules,choices,output,classify} from './logic'
+import {materials,survey,planRounds,choices,output,classify} from './logic'
 import {Thumb,Gallery} from './Gallery'
 import {Questions} from './Survey'
 import {rule,metrics} from './logic'
@@ -13,10 +13,26 @@ function useChat(){return useContext(cx)}
 function IconButton({label,children,onClick}){return <button className="icon" onClick={onClick} aria-label={label}>{children}</button>}
 
 function Starter(){
- const {m,study,round}=useChat()
- return <section className="start"><div className="intro">
- {study&&<small>第 {round} 轮 / 共 2 轮</small>}
+ const {m,set,study,round,offered,chooseTopic,canChoose,hasChat,trial}=useChat()
+ if(!canChoose)return <section className="start"><div className="intro">
+ <small>第 {round} 轮 / 共 2 轮</small>
  <h1>{m.title}</h1><p>挑 4 件作品，做 3 分钟汇报。<br/>老师提了新要求后，看看助手改了哪里。</p>
+ </div></section>
+ const items=study?offered:Object.keys(materials)
+ const question=study?'想先做哪份汇报？':'想做哪份汇报？'
+ return <section className={'start picker'+(study?' duo':'')}><div className="pickBody">
+ <h1>{question}</h1>
+ <p>{study?'两轮各用一种回复方式。每轮挑 4 件作品，做一份 3 分钟汇报。':'选个主题，挑 4 件作品，做一份 3 分钟汇报。'}</p>
+ <div className="topics" role="group" aria-label={question}>
+ {items.map(k=>{
+  const a=materials[k],current=k===set
+  return <button type="button" className="pick" data-topic={k} aria-pressed={current} onClick={()=>chooseTopic(k)} key={k}>
+   <span className="pickCopy"><b>{a.name}</b><small>{a.title}</small></span>
+   {study?<span className="pickState">{current?'先做':'下一轮'}</span>:hasChat(k)&&!current?<span className="pickState">继续</span>:<i className="pickMark" aria-hidden="true"/>}
+  </button>
+ })}
+ </div>
+ <p className="watch">老师提了新要求后，看看助手改了哪里。</p>
  </div></section>
 }
 function Ideas(){
@@ -49,7 +65,7 @@ function Clarify(){
  {editing&&<button className="textButton" onClick={cancel}>取消修改</button>}</section>
 }
 function Work(){
- const {mode,set,m,active,choose,editing,edit,undo,copy,open,openSource,history,tab,changeTab,phase,doc,study,round,done,log}=useChat()
+ const {mode,set,m,active,choose,editing,edit,undo,copy,open,openSource,history,tab,changeTab,phase,doc,study,round,done,log,nextTopic}=useChat()
  const last=history.at(-1),defer=last?.code===2
  const ask=editing||(!defer&&active==null)
  return <>
@@ -61,7 +77,7 @@ function Work(){
  {active===1&&tab===0&&<small className="oldNote">正在对照最初的四页，当前版本没有改变。</small>}
  <Outline set={set} mode={mode} active={active} openSource={openSource} old={tab===0&&active===1} onList={k=>log("view-list",k)}/>
  <div className="tools bottomTools"><button onClick={()=>open('sources')}><Files size={16}/>查看助手找到的 5 件作品</button></div>
- {study&&!editing&&tab===1&&(active!=null||defer)&&<footer className="advance"><button className="dark full" onClick={done}>{round===1?'开始下一份汇报':'进入调研问卷'}<ChevronRight size={17}/></button></footer>}
+ {study&&!editing&&tab===1&&(active!=null||defer)&&<footer className="advance"><button className="dark full" onClick={done}>{round===1?'下一轮 · '+materials[nextTopic].name:'进入调研问卷'}<ChevronRight size={17}/></button></footer>}
  {active===1&&tab===0&&<button className="ghost full" onClick={()=>changeTab(1)}>回到修改后的大纲</button>}
  </>
 }
@@ -199,7 +215,7 @@ function ScreenHelp(){
  {document.fullscreenEnabled&&document.documentElement.requestFullscreen&&<button className="dark full" onClick={async()=>{try{if(full)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{fail(true)}}}>{full?'退出全屏':'在此浏览器切换全屏'}</button>}
  {failed&&<p>当前浏览器没有允许全屏，可以按上面的步骤添加到主屏幕。</p>}</>}</>
 }
-function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}){
+function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt,offered,pickFirst,locked,commitOrder,trial,nextTopic}){
  const m=materials[set],saved=useRef(study?null:sessions.current.get(set)).current
  const [phase,step]=useState(saved?.phase??'start'),[draft,setDraft]=useState(saved?.draft??m.initial),[history,update]=useState(saved?.history??[]),[editing,editFlag]=useState(saved?.editing??false),[tab,setTab]=useState(saved?.tab??1),[sheet,openSheet]=useState(null),[keyboard,focus]=useState(false),[paused,pause]=useState(saved?.paused??false),[toast,notice]=useToast(),[first,saveFirst]=useState(saved?.first??m.initial),[brief,saveBrief]=useState(saved?.brief??m.prompt)
  const parentSheet=useRef(null),anchor=useRef(null),view=useRef(null),events=useRef([]),start=useRef(0),begun=useRef(Date.now()),pending=useRef(saved?.pending??null),gesture=useRef(null),restoreScroll=useRef(saved?.scroll??null),lock=useRef(false)
@@ -209,6 +225,17 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}
  const last=history.at(-1),active=last?.active??null,doc=output(set,active),busy=['finding','outlining','changing'].includes(phase)
  function stop(){pause(true);log('pause')}
  function resume(){pause(false);log('resume')}
+ const firstDrafts=useRef(new Map())
+ const canChoose=!study||(round===1&&!locked)
+ function chooseTopic(k){
+  if(phase!=='start'||!canChoose||k===set)return
+  if(!study){switchTo(mode,k);return}
+  if(!offered.includes(k))return
+  firstDrafts.current.set(set,draft)
+  const a=materials[k]
+  setDraft(firstDrafts.current.get(k)??a.initial);saveFirst(a.initial);saveBrief(a.prompt)
+  pickFirst(k)
+ }
  function remember(){
   if(!study)sessions.current.set(set,{phase,draft,history,editing,tab,paused,first,brief,pending:pending.current,scroll:view.current?.scrollTop??0})
  }
@@ -286,7 +313,10 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}
       open('prompt');return
     }
    }
-   if(firstTurn)saveFirst(text);else saveBrief(pending.current?expected:text)
+   if(firstTurn){
+    if(study&&round===1&&!locked)commitOrder(set,Date.now()-begun.current)
+    saveFirst(text)
+   }else saveBrief(pending.current?expected:text)
    log('send',firstTurn?'initial':'outline');step(firstTurn?'finding':'outlining');setDraft('');return
   }
   if(code===3){open('sources');setDraft('');return}
@@ -302,15 +332,15 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}
   if(!study||busy||editing||lock.current||tab===0||(active==null&&last?.code!==2))return
   lock.current=true;log('advance',active)
   const t=Date.now(),ev=events.current,changes=ev.filter(e=>e.type==='choose'),snapshot=ev.slice()
-  complete({set,mode,round,restarts:attempt,events:snapshot,lastFeedback:last?feedback(mode,set,last):m.lead,chosen:active,correctCondition:active===1,firstChoice:changes[0]?.value.code??null,numberOfChanges:changes.filter(e=>e.value.changed).length,openEdit:ev.filter(e=>e.type==='edit').length,cancelEdit:ev.filter(e=>e.type==='cancel').length,deferrals:ev.filter(e=>e.type==='defer').length,undoCount:ev.filter(e=>e.type==='undo').length,sourceViews:ev.filter(e=>e.type==='open-source').length,initial:output(set,null).paras.map(p=>p.id),pages:doc.paras.map(p=>p.id),finalWorks:doc.ids,remaining:doc.ids.length,keptFromOriginal:doc.ids.filter(i=>i!==4).length,durationMs:t-start.current,totalTaskMs:t-begun.current,decisionMs:!changes.length||ev.some(e=>e.type==='queued'&&e.ms<=(changes[0]?.ms??0))?null:Math.max(0,changes[0].ms-(ev.find(e=>e.type==='ready')?.ms??0))})
+  complete({set,mode,round,restarts:attempt,events:snapshot,lastFeedback:last?feedback(mode,set,last):m.lead,chosen:active,correctCondition:active===1,firstChoice:changes[0]?.value.code??null,numberOfChanges:changes.filter(e=>e.value.changed).length,openEdit:ev.filter(e=>e.type==='edit').length,cancelEdit:ev.filter(e=>e.type==='cancel').length,deferrals:ev.filter(e=>e.type==='defer').length,undoCount:ev.filter(e=>e.type==='undo').length,sourceViews:ev.filter(e=>e.type==='open-source').length,initial:output(set,null).paras.map(p=>p.id),pages:doc.paras.map(p=>p.id),finalWorks:doc.ids,remaining:doc.ids.length,keptFromOriginal:doc.ids.filter(i=>i!==4).length,durationMs:t-start.current,totalTaskMs:t-begun.current,fromFirstSendMs:t-begun.current-(ev.find(e=>e.type==='send')?.ms??0),decisionMs:!changes.length||ev.some(e=>e.type==='queued'&&e.ms<=(changes[0]?.ms??0))?null:Math.max(0,changes[0].ms-(ev.find(e=>e.type==='ready')?.ms??0))})
  }
  const name=typeof sheet==='number'?m.data[sheet][0]:({menu:study?'这次汇报':'对话',task:'汇报要求',sources:'助手找到的参考作品',gallery:'助手找到的灵感',restart:'新建对话？',exit:'退出这次体验？',save:'保存到设备',full:'全屏使用',prompt:'换个说法试试',help:'想补充什么？'})[sheet]
- const c={mode,set,m,first,brief,phase,draft,setDraft,history,editing,tab,open,keyboard,focus,view,active,doc,stop,send,openSource,changeTab,choose,edit,cancel,undo,copy,busy,paused,resume,study,round,done,restoreScroll,log}
+ const c={mode,set,m,first,brief,phase,draft,setDraft,history,editing,tab,open,keyboard,focus,view,active,doc,stop,send,openSource,changeTab,choose,edit,cancel,undo,copy,busy,paused,resume,study,round,done,restoreScroll,log,offered,chooseTopic,canChoose,trial,nextTopic,hasChat:k=>sessions.current.has(k)&&sessions.current.get(k)?.phase!=='start'}
  const found=!['start','finding'].includes(phase),showRule=['ready','changing'].includes(phase)
  return <cx.Provider value={c}>
  <div className={'chatCanvas'+(sheet==='menu'?' shifted':'')} onTouchStart={e=>{const a=e.touches[0];gesture.current=e.touches.length===1&&a.clientX>18&&a.clientX<100&&!e.target.closest('textarea,input,.rail,button')?a:null}} onTouchEnd={swipe} onTouchCancel={()=>{gesture.current=null}}>
  <header><IconButton label="菜单" onClick={()=>open('menu')}><Menu size={22}/></IconButton>
- <button className="title" aria-label={'查看汇报要求，'+m.name} onClick={()=>open('task')}>{m.name}<ChevronDown size={14}/></button>
+ {phase==='start'&&canChoose?<span className="title">{study?(trial?'双轮预览':'双轮体验'):'新对话'}</span>:<button className="title" aria-label={'查看汇报要求，'+m.name} onClick={()=>open('task')}>{m.name}<ChevronDown size={14}/></button>}
  <IconButton label="新对话" onClick={()=>{if(phase==='start'&&draft===m.initial){view.current?.scrollTo(0,0);document.querySelector('.typing')?.focus();return}open('restart')}}><SquarePen size={20}/></IconButton></header>
  <Thread/></div>
  {sheet!==null&&<Sheet key={String(sheet)} side={sheet==='menu'} name={name} close={()=>open(null)}>
@@ -318,7 +348,7 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}
  {!study&&<>
  <div className="segments switcher" role="group" aria-label="切换反馈方式">{['A','B'].map((t,i)=><button key={t} aria-pressed={mode===t} onClick={()=>switchTo(t,set)}>{i?'B　分项':'A　整段'}</button>)}</div>
  <div className="lab">换个主题</div>
- {Object.entries(materials).map(([k,a])=><button className="menuRow topic" key={k} aria-pressed={set===k} onClick={()=>switchTo(mode,k)}>{a.name}{set===k?<Check size={17}/>:sessions.current.has(k)?<small>继续</small>:null}</button>)}
+ {Object.entries(materials).map(([k,a])=><button className="menuRow topic" key={k} aria-pressed={set===k} onClick={()=>switchTo(mode,k)}>{a.name}{set===k?<Check size={17}/>:sessions.current.has(k)&&sessions.current.get(k)?.phase!=='start'?<small>继续</small>:null}</button>)}
  <div className="divider"/></>}
  <button className="menuRow" onClick={()=>open('task')}><Bookmark size={18}/>汇报要求</button>
  {found&&<button className="menuRow" onClick={()=>open('gallery')}><Images size={18}/>全部灵感</button>}
@@ -345,36 +375,44 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}
 }
 
 function emptyForm(){return {i:0,notes:['',''],forms:[0,1].map(()=>({picks:[null,null,null],ratings:Array(9).fill(null),reviewMs:0,surveyMs:0,views:[]}))}}
+const trialSlot=/^[1-8]$/.test(params.get('try')||'')&&!params.has('study')?params.get('try'):''
 function App(){
  const [mode,setMode]=useState(params.get('v')==='B'?'B':'A'),[set,pickSet]=useState(Object.keys(materials).includes(params.get('set'))?params.get('set'):'X')
- const [stage,go]=useState(params.get('study')==='1'?'consent':'demo'),[num,number]=useState(''),[records,bank]=useState([]),[toast,notice]=useToast(),[nonce,reset]=useState(0),[progress,setProgress]=useState(emptyForm),[notes,note]=useState([]),[sheet,open]=useState(null),[started,start]=useState(false)
+ const [trial,preview]=useState(!!trialSlot),[locked,freeze]=useState(false),[firstTopic,changeFirst]=useState(null),[choiceLog,logOrder]=useState(null)
+ const [stage,go]=useState(trialSlot?'pair':params.get('study')==='1'?'consent':'demo'),[num,number]=useState(trialSlot),[records,bank]=useState([]),[toast,notice]=useToast(),[nonce,reset]=useState(0),[progress,setProgress]=useState(emptyForm),[notes,note]=useState([]),[sheet,open]=useState(null),[started,start]=useState(false)
  const sessions=useRef(new Map()),[attempt,count]=useState(0)
  const restart=key=>{sessions.current.delete(key);reset(k=>k+1);count(n=>n+1)}
- const study=stage==='pair',id=Number(num),sequence=schedules[(id-1)%schedules.length]||schedules[0],round=records.length+1
+ const study=stage==='pair',id=Number(num),round=records.length+1
+ const {sequence,offered,order}=planRounds(id,firstTopic)
+ const commitOrder=(k,ms)=>{
+  if(locked)return
+  freeze(true);changeFirst(k)
+  logOrder({offered,defaultFirst:offered[0],first:k,changedFromDefault:k!==offered[0],selectedOrder:order,initialScreenMs:ms})
+ }
  const url=q=>{if(location.protocol==='https:')try{window.history.replaceState(null,'',location.pathname+'?'+q)}catch{}}
  const swap=(v,m)=>{setMode(v);pickSet(m);url('v='+v+'&set='+m)}
- const exit=join=>{sessions.current.clear();count(0);bank([]);number('');note([]);start(false);reset(k=>k+1);setProgress(emptyForm());open(null);go(join?'consent':'demo');url(join?'study=1':'v='+mode+'&set='+set)}
+ const exit=join=>{preview(false);changeFirst(null);freeze(false);logOrder(null);sessions.current.clear();count(0);bank([]);number('');note([]);start(false);reset(k=>k+1);setProgress(emptyForm());open(null);go(join?'consent':'demo');url(join?'study=1':'v='+mode+'&set='+set)}
  const complete=r=>{count(0);bank([...records,r]);if(round===2){start(true);go('survey')}}
- const json=JSON.stringify({version:'clarification-pilot-4',kind:'pilot',participant:num,sequence,records,notes,questionnaire:stage==='export'?'finished':'not started',itemLabels:survey,works:Object.fromEntries(Object.keys(materials).map(key=>[key,materials[key].data.map(r=>r[0])]))},null,2)
+ const json=JSON.stringify({version:'clarification-pilot-5',kind:trial?'preview':'pilot',participant:trial?null:num,topicChoice:choiceLog,sequence,records,notes,questionnaire:stage==='export'?'finished':'not started',itemLabels:survey,works:Object.fromEntries(Object.keys(materials).map(key=>[key,materials[key].data.map(r=>r[0])]))},null,2)
  const clear=<button className="textButton" onClick={()=>open('clear')}>退出并清空</button>
  useEffect(()=>{if(!study&&stage!=='demo')document.querySelector('.stage')?.scrollTo(0,0)},[stage])
  if(study||stage==='demo'){
   const [v,m]=study?sequence[round-1]:[mode,set]
-  return <Chat key={[m,round,stage,nonce].join('-')} mode={v} set={m} study={study} round={round} exit={exit} swap={swap} complete={complete} sessions={sessions} attempt={attempt} restart={restart}/>
+  return <Chat key={[study?'pair':m,round,stage,nonce].join('-')} offered={offered} pickFirst={changeFirst} locked={locked} commitOrder={commitOrder} trial={trial} nextTopic={order[1]} mode={v} set={m} study={study} round={round} exit={exit} swap={swap} complete={complete} sessions={sessions} attempt={attempt} restart={restart}/>
  }
  if(stage==='survey')return <Questions records={records} progress={progress} setProgress={setProgress} leave={()=>go('gate')} finish={(data,answers)=>{bank(data);note(answers);go('export')}} Sheet={Sheet} Outline={Outline}/>
  return <div className="stage solo">
  {stage==='consent'&&<>
-  <small>自愿参加 · 两轮体验</small><h1>帮小组准备两次汇报</h1><p>每轮请用助手做一份四页大纲。老师提出新要求后，留意哪些地方改了、哪些没改。读完第二份大纲再填问卷。</p>
+  <small>自愿参加 · 两轮体验</small><h1>和助手一起准备两份汇报</h1><p>你来选先做哪份。两轮中，助手会用不同的方式回复。都做完后再填问卷。</p>
   <p className="fine">作品是虚构的，助手按预设内容回复。输入框里的话可以直接发。可随时退出或跳题。</p>
   <p className="fine">研究会记录操作、用时和问卷回答，用于了解大家怎么核对修改。记录只在本页，刷新或关闭会丢失。是否导出交给研究者由你决定。</p>
   <label>研究者给你的编号<input inputMode="numeric" type="text" placeholder="不需要姓名" value={num} onChange={e=>number(e.target.value.replace(/\D/g,'').slice(0,6))}/></label>
-  <button className="dark full" disabled={!id} onClick={()=>go('pair')}>同意并开始</button><div className="line"><button className="textButton" onClick={()=>exit(false)}>先不参加</button><button className="textButton" onClick={()=>open('full')}><Maximize size={16}/>全屏使用</button></div></>}
+  <button className="dark full" disabled={!id} onClick={()=>go('pair')}>同意并选择任务</button><div className="line"><button className="textButton" onClick={()=>exit(false)}>先不参加</button><button className="textButton" onClick={()=>open('full')}><Maximize size={16}/>全屏使用</button></div></>}
  {stage==='gate'&&<><CheckCircle2 size={30}/><h1>两轮任务都完成了</h1><p>接下来可以分别回看两份大纲，回答几个核对问题，再说说每次使用的感受。</p><p className="fine">共 13 页，可以跳题。进度只保留在当前页面，请先别刷新或关闭。</p>
  <button className="dark full" onClick={()=>{start(true);go('survey')}}>{started?'继续调研问卷':'进入调研问卷'}</button>
  <button className="textButton" onClick={()=>open('skip')}>只保存操作记录</button>{clear}</>}
- {(stage==='export'||stage==='skip')&&<><h1>{stage==='export'?'谢谢你的反馈':'两份大纲已保留'}</h1><p>记录还在本页，没有自动上传。愿意交给研究者的话，请在关闭前保存或复制。</p>
- <button className="dark full" onClick={()=>exportFile('pilot-'+num+'.json',json,'application/json')}>保存本次记录</button>
+ {(stage==='export'||stage==='skip')&&<><h1>{trial?'双轮预览结束':stage==='export'?'谢谢你的反馈':'两份大纲已保留'}</h1><p>{trial?'这份记录会标为预览，和参与者的回答分开。':'记录还在本页，没有自动上传。愿意交给研究者的话，请在关闭前保存或复制。'}</p>
+ <button className="dark full" onClick={()=>exportFile((trial?'preview-':'pilot-')+num+'.json',json,'application/json')}>保存本次记录</button>
  <button className="ghost" onClick={async()=>toast(await copyText(json)?'已复制':'请使用保存按钮')}>复制本次记录</button>
  {stage==='skip'&&<button className="textButton" onClick={()=>go('gate')}>返回问卷入口</button>}{clear}</>}
  {sheet&&<Sheet name={sheet==='full'?'全屏使用':sheet==='clear'?'确定退出吗？':'先跳过问卷？'} close={()=>open(null)}>{sheet==='full'?<ScreenHelp/>:sheet==='clear'?<><p>关闭后，未导出的操作和回答都会清空。</p><button className="dark full" onClick={()=>exit(false)}>确认清空</button></>:<><p>可以单独保存两次任务的操作记录。</p><button className="dark full" onClick={()=>{open(null);go('skip')}}>继续</button></>}</Sheet>}

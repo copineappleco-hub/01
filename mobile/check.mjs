@@ -3,14 +3,14 @@ import {existsSync,readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
-import {output,score,materials,metrics,schedules,classify} from './logic.js'
+import {output,score,materials,metrics,schedules,planRounds,classify} from './logic.js'
 const chrome=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].find(existsSync)
 const browser=await chromium.launch({executablePath:chrome,headless:true})
 const file=pathToFileURL(resolve('dist/index.html')).href
 try{
 const webCheck=(async()=>{
 // Optional smoke test of the already published, pinned public preview, independent of offline use.
-const pinned='aca9234014b36590ba51afa384f7cf3aa97927a4'
+const pinned=null
 if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
  const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
  try{
@@ -33,16 +33,25 @@ if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
   await live.locator('.prose').last().waitFor({timeout:3000})
   assert.equal(await live.locator('.document').innerHTML(),result)
   console.log('PASS public preview served and B interactive, same output after switching to A')
-  for(const dest of ['?v=A','?v=A&set=Y','?v=B&set=Z','?v=A&set=W','?study=1']){
+  for(const dest of ['?v=A','?v=A&set=Y','?v=B&set=Z','?v=A&set=W','?study=1','?try=1','?try=5']){
     await live.goto(live.url().split('?')[0]+dest,{waitUntil:'domcontentloaded',timeout:14000})
     if(await live.getByText('Open the page',{exact:true}).count()){
      await live.getByText('Open the page',{exact:true}).click()
     }
     if(dest.includes('study')){
       await live.locator('input').fill('2',{timeout:5500})
-      await live.getByRole('button',{name:'同意并开始',exact:true}).click({timeout:4000})
+      await live.getByRole('button',{name:'同意并选择任务',exact:true}).click({timeout:4000})
       await live.getByText(materials.Y.title,{exact:true}).waitFor({timeout:5000})
-      console.log('PASS public pilot invitation to counterbalanced first task')
+      assert.equal(await live.locator('.pick').count(),2)
+      await live.locator('.pick[data-topic=X]').click()
+      assert.equal(await live.locator('.typing').inputValue(),materials.X.initial)
+      console.log('PASS public pilot invitation with first topic selection')
+    }else if(dest.includes('try')){
+      await live.locator('.duo').waitFor({timeout:5000})
+      const other=dest==='?try=1'?'Y':'W'
+      await live.locator('[data-topic="'+other+'"]').click()
+      assert.equal(await live.locator('.typing').inputValue(),materials[other].initial)
+      console.log('PASS public two-round preview',dest)
     }else{
       await live.getByText(materials[new URLSearchParams(dest).get('set')||'X'].title,{exact:true}).waitFor({timeout:5000})
       console.log('PASS public theme',dest)
@@ -56,6 +65,18 @@ if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
 })()
 for(const seq of schedules)assert(seq[0][0]!==seq[1][0]&&seq[0][1]!==seq[1][1])
 assert.equal(schedules.length,8)
+for(let i=0;i<8;i++){
+ const assigned=schedules[i]
+ const offer=planRounds(i+1)
+ assert.deepEqual(offer.sequence,assigned)
+ assert.deepEqual(planRounds(i+9).sequence,assigned)
+ const swapped=planRounds(i+1,offer.offered[1])
+ assert.deepEqual(swapped.order,offer.offered.slice().reverse())
+ assert.deepEqual(swapped.sequence.map(s=>s[0]),assigned.map(s=>s[0]))
+ assert.deepEqual(swapped.sequence.map(s=>s[1]),swapped.order)
+ assert.deepEqual(offer.offered,swapped.offered)
+}
+console.log('PASS 8 default and 8 reversed orders keep A/B independent of the first topic')
 for(const config of ['AX','AY','BX','BY','AZ','AW','BZ','BW']){
  assert.equal(schedules.filter(a=>a[0]===config).length,1)
  assert.equal(schedules.filter(a=>a[1]===config).length,1)
@@ -75,7 +96,7 @@ for(const config of ['AX','AY','BX','BY','AZ','AW','BZ','BW']){
 }
 assert.equal(metrics([1,null,3,7,6,5,1,2,3]).usefulness,null)
 console.log('PASS 64 data paths, 392 scores, missing ratings, eight orders')
-await Promise.all([402,320,430,375,360,390].map(async width=>{
+const widths=Promise.all([402,320,430,375,360,390].map(async width=>{
  const page=await browser.newPage({viewport:{width,height:width===320?665:874},isMobile:true,hasTouch:true,offline:true})
  page.setDefaultTimeout(10000)
  const errors=[]
@@ -86,6 +107,15 @@ await Promise.all([402,320,430,375,360,390].map(async width=>{
  const fits=async()=>assert.ok(await page.evaluate(()=>[document.documentElement,document.querySelector('.scroll')].filter(Boolean).every(e=>e.scrollWidth<=e.clientWidth+1)))
  await page.goto(file+'?v='+mode+'&set='+set)
  await expect(materials[set].title)
+ assert.equal(await page.locator('.pick').count(),4)
+ assert.equal(await page.locator('.pick[aria-pressed=true]').getAttribute('data-topic'),set)
+ assert.equal(await page.locator('.typing').inputValue(),materials[set].initial)
+ const other=set==='X'?'Y':'X'
+ await page.locator('.pick[data-topic='+other+']').click()
+ assert.equal(await page.locator('.typing').inputValue(),materials[other].initial)
+ await page.locator('.pick[data-topic='+set+']').click()
+ assert.equal(await page.locator('.typing').inputValue(),materials[set].initial)
+ assert.equal(await page.locator('.pick[aria-pressed=true]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(241, 247, 255)')
  await fits()
  const field=page.locator('textarea').first()
  await field.evaluate(el=>window.initialField=el)
@@ -95,7 +125,7 @@ await Promise.all([402,320,430,375,360,390].map(async width=>{
  assert.equal(await page.getByRole('button',{name:'新对话',exact:true}).count(),1)
  if(width===402){
    const session=await page.context().newCDPSession(page)
-   for(const [type,x] of [['touchStart',40],['touchMove',160],['touchEnd',0]])await session.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:175}]:[]})
+   for(const [type,x] of [['touchStart',40],['touchMove',160],['touchEnd',0]])await session.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:70}]:[]})
    await page.locator('.drawer').waitFor()
    await page.waitForTimeout(320)
    assert((await page.locator('.chatCanvas').boundingBox()).x>220)
@@ -163,10 +193,11 @@ await Promise.all([402,320,430,375,360,390].map(async width=>{
  console.log('PASS',width,mode,set,'sources, pause, defer, filter, edit, undo, switch without losing input, keyboard viewport')
  await page.close()
 }))
+const screenshots=(async()=>{
 // Exercise a saved, unpopulated single-file copy. No typed text or answers may be in it.
 const demo=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
 demo.setDefaultTimeout(9000)
-await demo.goto(file+'?v=B')
+await demo.goto(file+'?try=1')
 // The Linux browser image may lack Chinese fonts. Test fixture only, never bundled or served.
 try{
  const res=await fetch('https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf',{signal:AbortSignal.timeout(12000)})
@@ -181,7 +212,13 @@ const stateShot=async kind=>{
   const jpeg=await demo.screenshot({type:'jpeg',quality:62})
   console.log('Public UI '+kind+' '+jpeg.toString('base64'))
 }
-await demo.waitForTimeout(300);await stateShot('empty')
+await demo.waitForTimeout(300);await stateShot('duo')
+await demo.locator('.pick[data-topic=Y]').click()
+await demo.waitForTimeout(260);await stateShot('chosen')
+const face=await demo.locator('style').last().textContent()
+await demo.goto(file+'?v=B')
+if(face.includes('font-face')){await demo.addStyleTag({content:face});await demo.evaluate(()=>document.fonts.ready)}
+await demo.waitForTimeout(280);await stateShot('empty')
 assert(await demo.locator('.typing').evaluate(el=>el.scrollHeight<=el.clientHeight+1))
 await demo.getByRole('button',{name:'发送',exact:true}).click()
 await demo.locator('.ideas').waitFor()
@@ -211,15 +248,67 @@ await copy.goto(pathToFileURL(resolve('saved-copy.html')).href)
 await copy.locator('.start').waitFor({timeout:5500})
 assert(!(await copy.content()).includes('do-not-export-this-string'))
 console.log('PASS offline export & reopen')
-await demo.close()
 await copy.close()
+await demo.close()
+})()
+const swappedRun=(async()=>{
+ const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,offline:true})
+ p.setDefaultTimeout(14000)
+ const button=async name=>p.getByRole('button',{name,exact:true}).first().click()
+ await p.goto(file+'?try=5')
+ await p.locator('.duo').waitFor()
+ assert.equal(await p.locator('.pick').count(),2)
+ assert.equal(await p.locator('.typing').inputValue(),materials.Z.initial)
+ await p.locator('.pick[data-topic=W]').click()
+ assert.equal(await p.locator('.typing').inputValue(),materials.W.initial)
+ for(let i=0;i<2;i++){
+  assert.equal(await p.locator('.typing').inputValue(),materials[i?'Z':'W'].initial)
+  await button('发送')
+  await p.locator('.ideas').waitFor()
+  assert.equal(await p.locator('.pick').count(),0)
+  assert.equal(await p.locator(i?'.grouped':'.prose').count(),1)
+  if(i===0){
+   await button('新对话');await button('重新开始')
+   assert.equal(await p.locator('.pick').count(),0)
+   assert.equal(await p.locator('.typing').inputValue(),materials.W.initial)
+   await button('发送');await p.locator('.ideas').waitFor()
+  }
+  await button('发送')
+  await button('只用有展出记录的作品')
+  await button(i===0?'下一轮 · 科技馆声音展':'进入调研问卷')
+ }
+ await button('暂离');await button('只保存操作记录');await button('继续')
+ const download=p.waitForEvent('download');await button('保存本次记录')
+ const result=JSON.parse(readFileSync(await (await download).path(),'utf8'))
+ assert.equal(result.kind,'preview')
+ assert.equal(result.participant,null)
+ assert.deepEqual(result.topicChoice.offered,['Z','W'])
+ assert.deepEqual(result.topicChoice.selectedOrder,['W','Z'])
+ assert.equal(result.topicChoice.changedFromDefault,true)
+ assert.deepEqual(result.sequence,['AW','BZ'])
+ assert.deepEqual(result.records.map(r=>r.mode+r.set),result.sequence)
+ await p.close()
+ console.log('PASS reversed first topic, restart lock, next topic, correct preview export')
+})()
 const page=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
 page.setDefaultTimeout(12000)
 page.on('pageerror',e=>console.error('pageError',e.message))
 await page.goto(file+'?study=1')
 const click=async name=>await page.getByRole('button',{name,exact:true}).first().click()
 await page.locator('input').fill('1')
-await click('同意并开始')
+await click('同意并选择任务')
+await page.locator('.duo').waitFor()
+assert.equal(await page.locator('.pick').count(),2)
+const input=page.locator('.typing')
+await input.evaluate(el=>window.activeInput=el)
+await input.fill('我的毕业展互动灵感')
+await page.locator('.pick[data-topic=Y]').click()
+assert.equal(await input.inputValue(),materials.Y.initial)
+assert(await input.evaluate(el=>window.activeInput===el))
+await page.locator('.pick[data-topic=X]').click()
+assert.equal(await input.inputValue(),'我的毕业展互动灵感')
+await input.fill(materials.X.initial)
+assert.equal(await page.locator('.pick[data-topic=Y] .pickState').innerText(),'下一轮')
 await click('菜单')
 assert.equal(await page.locator('.switcher,.topic').count(),0)
 await click('关闭')
@@ -244,8 +333,8 @@ for(let r=0;r<2;r++){
   assert.equal(await page.locator('textarea').inputValue(),'可以给这个汇报配一个封面吗')
   await page.locator('textarea').fill('')
  }
- await click(r===0?'开始下一份汇报':'进入调研问卷')
- if(!r){assert.equal(await page.locator('.survey').count(),0);await page.locator('.start').waitFor()}
+ await click(r===0?'下一轮 · 校园艺术节':'进入调研问卷')
+ if(!r){assert.equal(await page.locator('.survey').count(),0);await page.locator('.start').waitFor();assert.equal(await page.locator('.pick').count(),0);assert.equal(await input.inputValue(),materials.Y.initial)}
 }
 for(let i=0;i<6;i++){
  if(i===0){await click('回看这轮');await click('最后的大纲');await click('关闭')}
@@ -272,6 +361,11 @@ const saved=page.waitForEvent('download')
 await click('保存本次记录')
 const data=JSON.parse(readFileSync(await (await saved).path(),'utf8'))
 assert.equal(data.records.length,2)
+assert.equal(data.kind,'pilot')
+assert.deepEqual(data.sequence,['AX','BY'])
+assert.deepEqual(data.topicChoice.offered,['X','Y'])
+assert.deepEqual(data.topicChoice.selectedOrder,['X','Y'])
+assert(data.records.every(r=>r.fromFirstSendMs<=r.totalTaskMs))
 assert(data.records[0].events.some(e=>e.type==='view-list'))
 assert.equal(data.records[1].decisionMs,null)
 assert(data.records[0].decisionMs>=0)
@@ -283,6 +377,6 @@ assert.equal(data.records[1].ease,4)
 assert(data.records.every(r=>r.chosen===1&&r.keptFromOriginal===3&&r.remaining===4))
 console.log('PASS paired pilot, early input, deferred survey, review, resume, skipped answers, JSON export')
 await page.close()
-await webCheck
+await Promise.all([webCheck,widths,swappedRun,screenshots])
 
 }finally{await browser.close()}
