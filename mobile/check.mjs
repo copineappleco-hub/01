@@ -10,7 +10,7 @@ const file=pathToFileURL(resolve('dist/index.html')).href
 try{
 const webCheck=(async()=>{
 // Optional smoke test of the already published, pinned public preview, independent of offline use.
-const pinned='e2b21c78b8fac9d8c15f9933ac139a1a3ffcd8bb'
+const pinned='6068bcfd58ec7c01b0924854206fb711ce0f1ce8'
 if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
  const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
  try{
