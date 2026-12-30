@@ -318,12 +318,12 @@ function viewDeck(k,v){
  layer.innerHTML=`<section class="viewer" role="dialog" aria-modal="true" aria-label="${name}"><div class="sheetHead">${ic('close','chevron-left','回到对话')}<div class="grow"><h2>${t.short} · ${versions[v]}</h2><small>4 页 · 点页面可放大</small></div>${ic('getppt','download','下载 PowerPoint')}</div><div class="pages scroll" id="pages">${[0,1,2,3].map(j=>`<button type="button" data-cmd="zoom:${j}" style="display:block;width:100%" aria-label="放大第${j+1}页">${slideHTML(k,v,j,a)}</button><div class="caption"><span>${j+1} / 4</span>${icon('maximize-2')}</div>`).join('')}<p class="small" style="margin-bottom:15px">图片与资料的出处在各页备注中。${k?'自助还书机和汽车穿梭服务用的是图书馆外景。':''}</p>${btn('getppt','下载可编辑的 PPTX','pill fill')}<div style="height:10px"></div>${btn('close',audit?'回到对照页':'回到对话','pill dark fill')}</div></section>`
 }
 function zoom(j){
- let {k,v,a}=curDeck;let item=document.createElement('div');item.id='zoomed';item.style='position:absolute;inset:0;background:white';item.innerHTML=`<div class="zoom scroll">${slideHTML(k,v,j,a)}</div>${ic('unzoom','x','关闭放大','circle zoomclose')}`;layer.appendChild(item);eventLog('zoom',{version:v,page:j+1})
+ let {k,v,a}=curDeck;let item=document.createElement('div');item.id='zoomed';item.style.cssText='position:absolute;inset:0;background:white';item.innerHTML=`<div class="zoom scroll">${slideHTML(k,v,j,a)}</div>${ic('unzoom','x','关闭放大','circle zoomclose')}`;layer.appendChild(item);eventLog('zoom',{version:v,page:j+1})
 }
 function download(blob,name){
  let url=URL.createObjectURL(blob),a=document.createElement('a');a.download=name;a.href=url;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),90000)
 }
-function copy(s){let ok=()=>toast('已复制'),fallback=()=>{let e=document.createElement('textarea');e.value=s;e.style='position:fixed;top:0;left:-400px';document.body.append(e);e.focus();e.select();try{if(document.execCommand('copy'))ok();else toast('没有复制成功，请长按文字复制')}catch{toast('请长按文字复制')}e.remove()};
+function copy(s){let ok=()=>toast('已复制'),fallback=()=>{let e=document.createElement('textarea');e.value=s;e.style.cssText='position:fixed;top:0;left:-400px';document.body.append(e);e.focus();e.select();try{if(document.execCommand('copy'))ok();else toast('没有复制成功，请长按文字复制')}catch{toast('请长按文字复制')}e.remove()};
  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(s).then(ok,fallback);else fallback()
 }
 let generating=false;
