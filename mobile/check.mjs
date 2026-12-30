@@ -75,6 +75,16 @@ console.log('PASS paired study via typed answer')
 const demo=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
 demo.setDefaultTimeout(5000)
 await demo.goto(file+'?v=B')
+// The Linux browser image may lack Chinese fonts. Test fixture only, never bundled or served.
+try{
+ const res=await fetch('https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf',{signal:AbortSignal.timeout(12000)})
+ if(res.ok){
+ const font=Buffer.from(await res.arrayBuffer()).toString('base64')
+ await demo.addStyleTag({content:"@font-face{font-family:fixture;src:url(data:font/otf;base64,"+font+")} :root{font-family:fixture,sans-serif}"})
+ await demo.evaluate(()=>document.fonts.ready)
+ console.log('Chinese UI preview fixture ready')
+ }
+}catch{console.log('No CJK test font in this environment')}
 const stateShot=async kind=>{
   const jpeg=await demo.screenshot({type:'jpeg',quality:62})
   console.log('Public UI '+kind+' '+jpeg.toString('base64'))
@@ -109,11 +119,11 @@ if(process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
   const resp=await live.goto('https://rawcdn.githack.com/copineappleco-hub/01/3929bf97e12fd666cdbb86a22460b043049cf80c/preview/index.html?v=B',{waitUntil:'domcontentloaded',timeout:13000})
   const content=await live.locator('body').innerText({timeout:3000})
   console.log('Public preview status',resp.status(),content.slice(0,260).replace(/\s+/g,' '))
-  if(!await live.locator('.start').count() && content.includes('copineappleco-hub/01')){
-    const button=live.getByRole('button',{name:/continue|proceed|confirm|open|visit/i})
-    if(await button.count()===1)await button.click({timeout:4500})
+  if(!await live.locator('.start').count() && content.includes('One more step') && new URL(live.url()).hostname==='rawcdn.githack.com'){
+    const button=live.getByText('Open the page',{exact:true})
+    if(await button.count()===1){await button.click({timeout:10000});await live.waitForTimeout(1600);console.log('After confirmation',live.url().slice(0,180),(await live.locator('body').innerText({timeout:4000})).slice(0,180))}
   }
-  await live.locator('.start').waitFor({timeout:5500})
+  await live.locator('.start').waitFor({timeout:8500})
   await live.getByRole('button',{name:'发送',exact:true}).click({timeout:3500})
   await live.getByRole('button',{name:'确认',exact:true}).waitFor({timeout:4500})
   console.log('PASS public preview served and B interactive')
