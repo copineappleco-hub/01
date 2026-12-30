@@ -8,6 +8,47 @@ const chrome=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin
 const browser=await chromium.launch({executablePath:chrome,headless:true})
 const file=pathToFileURL(resolve('dist/index.html')).href
 try{
+const webCheck=(async()=>{
+// Optional smoke test of the already published, pinned public preview, independent of offline use.
+const pinned='a362df7dbc33412cb53739cc43b74f38e0208491'
+if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
+ const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
+ try{
+  const resp=await live.goto('https://rawcdn.githack.com/copineappleco-hub/01/'+pinned+'/preview/index.html?v=B',{waitUntil:'domcontentloaded',timeout:13000})
+  const content=await live.locator('body').innerText({timeout:3000})
+  console.log('Public preview status',resp.status(),content.slice(0,260).replace(/\s+/g,' '))
+  if(!await live.locator('.start').count() && content.includes('One more step') && new URL(live.url()).hostname==='rawcdn.githack.com'){
+    const button=live.getByText('Open the page',{exact:true})
+    if(await button.count()===1){await button.click({timeout:10000});await live.waitForTimeout(1600);console.log('After confirmation',live.url().slice(0,180),(await live.locator('body').innerText({timeout:7500})).slice(0,180))}
+  }
+  await live.locator('.start').waitFor({timeout:8500})
+  await live.getByRole('button',{name:'发送',exact:true}).click({timeout:3500})
+  await live.locator('.ideas').waitFor({timeout:8200})
+  await live.getByRole('button',{name:'发送',exact:true}).click()
+  await live.getByRole('button',{name:'只用有展出记录的作品',exact:true}).click({timeout:7900})
+  await live.locator('.compare').waitFor({timeout:8500})
+  console.log('PASS public preview served and B interactive')
+  for(const dest of ['?v=A','?v=A&set=Y','?study=1']){
+    await live.goto(live.url().split('?')[0]+dest,{waitUntil:'domcontentloaded',timeout:14000})
+    if(await live.getByText('Open the page',{exact:true}).count()){
+     await live.getByText('Open the page',{exact:true}).click()
+    }
+    if(dest.includes('study')){
+      await live.locator('input').fill('2',{timeout:5500})
+      await live.getByRole('button',{name:'同意并开始',exact:true}).click({timeout:4000})
+      await live.getByText(materials.Y.title,{exact:true}).waitFor({timeout:5000})
+      console.log('PASS public pilot invitation to counterbalanced first task')
+    }else{
+      await live.getByText(materials[dest.includes('set=Y')?'Y':'X'].title,{exact:true}).waitFor({timeout:5000})
+      console.log('PASS public A',dest)
+    }
+  }
+
+ }catch(e){console.log('Public preview verification pending:',String(e).slice(0,190))}
+ await live.close()
+}
+
+})()
 for(const seq of schedules)assert(seq[0][0]!==seq[1][0]&&seq[0][1]!==seq[1][1])
 assert.equal(schedules.length,8)
 for(const config of ['AX','AY','BX','BY','AZ','AW','BZ','BW']){
@@ -62,6 +103,7 @@ await Promise.all([402,320,430,375,360,390].map(async width=>{
  }
  const t0=Date.now()
  await click('发送');await click('停止');await click('继续生成')
+ if(width===402)await page.locator('.stream').waitFor()
  await page.locator('.ideas').waitFor()
  assert(Date.now()-t0>=2900)
  await page.locator(mode==='A'?'.prose':'.grouped').first().waitFor()
@@ -146,6 +188,11 @@ await demo.getByRole('button',{name:'只用有展出记录的作品',exact:true}
 await demo.locator('.compare').waitFor();await demo.waitForTimeout(1100);await stateShot('result')
 await demo.locator('.para').nth(2).evaluate(el=>el.scrollIntoView({block:'center'}))
 await demo.waitForTimeout(200);await stateShot('change')
+await demo.locator('.compare').evaluate(el=>el.scrollIntoView({block:'center'}))
+await demo.getByRole('button',{name:'菜单',exact:true}).click()
+await demo.locator('.switcher button').first().click()
+await demo.locator('.prose').last().evaluate(el=>el.scrollIntoView({block:'start'}))
+await demo.waitForTimeout(360);await stateShot('aresult')
 await demo.locator('textarea').fill('do-not-export-this-string')
 await demo.getByRole('button',{name:'菜单',exact:true}).click()
 await demo.waitForTimeout(350);await stateShot('menu')
@@ -168,6 +215,9 @@ await page.goto(file+'?study=1')
 const click=async name=>await page.getByRole('button',{name,exact:true}).first().click()
 await page.locator('input').fill('1')
 await click('同意并开始')
+await click('菜单')
+assert.equal(await page.locator('.switcher,.topic').count(),0)
+await click('关闭')
 for(let r=0;r<2;r++){
  await click('发送')
  await page.locator('.ideas').waitFor()
@@ -178,6 +228,11 @@ for(let r=0;r<2;r++){
  await page.locator('.compare').waitFor()
  assert.equal(await page.getByRole('button',{name:'完成',exact:true}).count(),0)
  if(!r)assert.equal(await page.getByText('进入调研问卷',{exact:true}).count(),0)
+ if(!r){
+  await page.locator('.roster summary').click()
+  await page.locator('.roster button').first().click()
+  await click('关闭')
+ }
  await click(r===0?'开始下一份汇报':'进入调研问卷')
  if(!r){assert.equal(await page.locator('.survey').count(),0);await page.locator('.start').waitFor()}
 }
@@ -206,6 +261,9 @@ const saved=page.waitForEvent('download')
 await click('保存本次记录')
 const data=JSON.parse(readFileSync(await (await saved).path(),'utf8'))
 assert.equal(data.records.length,2)
+assert(data.records[0].events.some(e=>e.type==='view-list'))
+assert.equal(data.records[1].decisionMs,null)
+assert(data.records[0].decisionMs>=0)
 assert.equal(data.records[0].score.total,2)
 assert.equal(data.records[0].recognition.point,1);assert.equal(data.records[1].recognition.point,1)
 assert.equal(data.records[0].usefulness,null)
@@ -214,43 +272,6 @@ assert.equal(data.records[1].ease,4)
 assert(data.records.every(r=>r.chosen===1&&r.keptFromOriginal===3&&r.remaining===4))
 console.log('PASS paired pilot, early input, deferred survey, review, resume, skipped answers, JSON export')
 await page.close()
-// Optional smoke test of the already published, pinned public preview, independent of offline use.
-const pinned=null
-if(pinned&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
- const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
- try{
-  const resp=await live.goto('https://rawcdn.githack.com/copineappleco-hub/01/'+pinned+'/preview/index.html?v=B',{waitUntil:'domcontentloaded',timeout:13000})
-  const content=await live.locator('body').innerText({timeout:3000})
-  console.log('Public preview status',resp.status(),content.slice(0,260).replace(/\s+/g,' '))
-  if(!await live.locator('.start').count() && content.includes('One more step') && new URL(live.url()).hostname==='rawcdn.githack.com'){
-    const button=live.getByText('Open the page',{exact:true})
-    if(await button.count()===1){await button.click({timeout:10000});await live.waitForTimeout(1600);console.log('After confirmation',live.url().slice(0,180),(await live.locator('body').innerText({timeout:7500})).slice(0,180))}
-  }
-  await live.locator('.start').waitFor({timeout:8500})
-  await live.getByRole('button',{name:'发送',exact:true}).click({timeout:3500})
-  await live.locator('.ideas').waitFor({timeout:4000})
-  await live.getByRole('button',{name:'发送',exact:true}).click()
-  await live.getByRole('button',{name:'只用有展出记录的作品',exact:true}).click({timeout:7900})
-  await live.locator('.compare').waitFor({timeout:8500})
-  console.log('PASS public preview served and B interactive')
-  for(const dest of ['?v=A','?v=A&set=Y','?study=1']){
-    await live.goto(live.url().split('?')[0]+dest,{waitUntil:'domcontentloaded',timeout:14000})
-    if(await live.getByText('Open the page',{exact:true}).count()){
-     await live.getByText('Open the page',{exact:true}).click()
-    }
-    if(dest.includes('study')){
-      await live.locator('input').fill('2',{timeout:5500})
-      await live.getByRole('button',{name:'同意并开始',exact:true}).click({timeout:4000})
-      await live.getByText(materials.Y.title,{exact:true}).waitFor({timeout:5000})
-      console.log('PASS public pilot invitation to counterbalanced first task')
-    }else{
-      await live.getByText(materials[dest.includes('set=Y')?'Y':'X'].title,{exact:true}).waitFor({timeout:5000})
-      console.log('PASS public A',dest)
-    }
-  }
-
- }catch(e){console.log('Public preview verification pending:',String(e).slice(0,190))}
- await live.close()
-}
+await webCheck
 
 }finally{await browser.close()}

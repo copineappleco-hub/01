@@ -42,7 +42,7 @@ export function Questions({records,progress,setProgress,leave,finish,Sheet,Outli
  <div className="line scaleKey"><small>1 非常不同意</small><small>4 中立</small><small>7 非常同意</small></div>
  {survey.slice(j*3,j*3+3).map((q,k)=>{const n=j*3+k;return <section key={n} className="rating"><p>{q}</p><div className="scale" role="group" aria-label={q}>{[1,2,3,4,5,6,7].map(v=><button key={v} aria-pressed={form.ratings[n]===v} onClick={()=>mark('ratings',n,form.ratings[n]===v?null:v)}>{v}</button>)}</div></section>})}</>:<>
  <p className="fine">两轮都可以说。选填，请不要留下姓名或联系方式。</p>
- {['你是怎么看出助手有没有照你的意思改的？','哪一步最顺手？哪一步让你犹豫了？'].map((q,n)=><label className="response" key={q}>{q}<textarea value={notes[n]} maxLength={500} onChange={e=>patch({notes:notes.map((s,k)=>k===n?e.target.value:s)})} placeholder="可以写一两句"/></label>)}</>}
+ {['选一轮说说，你怎么看出作品和设计建议有没有一起改？','哪一步最顺手？哪一步让你犹豫了？'].map((q,n)=><label className="response" key={q}>{q}<textarea value={notes[n]} maxLength={500} onChange={e=>patch({notes:notes.map((s,k)=>k===n?e.target.value:s)})} placeholder="可以写一两句"/></label>)}</>}
  {i>=6&&<div className="navActions"><button className="dark" onClick={()=>change(i+1)}>{i===12?'完成问卷':'下一页'}</button><button className="textButton" onClick={()=>change(i-1)}>上一页</button></div>}
  </section>
  {sheet!==null&&<Sheet key={String(sheet)} name={typeof sheet==='number'?m.data[sheet][0]:sheet==='index'?m.name:sheet==='old'?'最初的大纲':'最后的大纲'} close={()=>show(null)}>
@@ -50,7 +50,7 @@ export function Questions({records,progress,setProgress,leave,finish,Sheet,Outli
  {['old','new'].map((s,k)=><button className="menuRow" key={s} onClick={()=>{log('outline',s);show(s)}}>{k?'最后的大纲':'最初的大纲'}</button>)}
  <div className="lab">助手找到的参考作品</div>{m.data.map(([t],idx)=><button className="menuRow" key={t} onClick={()=>{log('source',idx);show(idx)}}>{t}</button>)}</>:<>
  <button className="textButton" onClick={()=>show('index')}><ChevronLeft size={16}/>回到这轮资料</button>
- {typeof sheet==='number'?<><div className="lab">{m.data[sheet][1]}</div><p>{m.data[sheet][2]}</p></>:<><Outline mode={r.mode} set={r.set} active={r.chosen} old={sheet==='old'} openSource={idx=>{log('source',idx);show(idx)}}/></>}
+ {typeof sheet==='number'?<><div className="lab">{m.data[sheet][1]}</div><p>{m.data[sheet][2]}</p></>:<><Outline mode={r.mode} set={r.set} active={r.chosen} old={sheet==='old'} onList={v=>log("list",v)} openSource={idx=>{log('source',idx);show(idx)}}/></>}
  </>}
  </Sheet>}</>
 }

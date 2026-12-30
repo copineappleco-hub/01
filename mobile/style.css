@@ -268,3 +268,10 @@ button:focus-visible,input:focus-visible{outline:2px solid #436954;outline-offse
 .roster button{width:100%;justify-content:flex-start;gap:14px;color:var(--ink)}
 .roster button span{font-size:.85rem;color:var(--weak)}
 .roster button svg{margin-left:auto;color:var(--weak)}
+
+.intro p{max-width:100%;text-wrap:pretty}
+.stream{width:100%;color:var(--ink)}
+.stream .said span{display:inline;animation:none}
+.answer:has(.said){animation:none}
+.answer>.ideas,.answer>.document,.answer>.brief{animation:enter .16s ease-out}
+@media(max-width:365px){.intro p{font-size:.9rem}.start{padding-inline:15px}}

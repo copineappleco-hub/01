@@ -16,7 +16,7 @@ function Starter(){
  const {m,study,round}=useChat()
  return <section className="start"><div className="intro">
  {study&&<small>第 {round} 轮 / 共 2 轮</small>}
- <h1>{m.title}</h1><p>帮小组挑 4 件作品，做一份 3 分钟的汇报。留意老师的新要求，看看助手改了什么。</p>
+ <h1>{m.title}</h1><p>挑 4 件作品，做 3 分钟汇报。<br/>老师提了新要求后，看看助手改了哪里。</p>
  </div></section>
 }
 function Ideas(){
@@ -25,11 +25,11 @@ function Ideas(){
  {m.data.slice(0,4).map(([name,,int,copy,desc],i)=><button className="srcLine" key={i} onClick={()=>openSource(i)}><Thumb set={set} id={i}/><span>{name}<small>{desc}</small></span><ChevronRight size={16}/></button>)}
  <p className="promptNote">小组汇报有几分钟？我可以把这四件排成一份大纲。</p></section>
 }
-function Outline({set,mode,active,openSource,old=false}){
+function Outline({set,mode,active,openSource,old=false,onList}){
  const m=materials[set],doc=output(set,old?null:active)
  return <article className="document" aria-label={old?'最初的大纲':'现在的大纲'}>
  <div className="docTitle"><FileText size={16}/>汇报大纲 · 4 页 · 3 分钟</div><h2>{m.title}</h2>
- <details className="roster" key={doc.ids.join('-')}><summary>{old?'最初选的作品':'这份大纲用到的作品'} · 4 <ChevronDown size={15}/></summary>
+ <details className="roster" key={doc.ids.join('-')} onToggle={e=>{if(e.currentTarget.open)onList?.(old?'initial':'current')}}><summary>{old?'最初选的作品':'这份大纲用到的作品'} · 4 <ChevronDown size={15}/></summary>
  {doc.paras.map(({id},i)=><button key={id} onClick={()=>openSource(id)}><span>第 {i+1} 页</span>{m.data[id][0]}<ChevronRight size={15}/></button>)}</details>
  {doc.paras.map(({id,topic},i)=>{
  const d=m.data[id]
@@ -49,7 +49,7 @@ function Clarify(){
  {editing&&<button className="textButton" onClick={cancel}>取消修改</button>}</section>
 }
 function Work(){
- const {mode,set,m,active,choose,editing,edit,undo,copy,open,openSource,history,tab,changeTab,phase,doc,study,round,done}=useChat()
+ const {mode,set,m,active,choose,editing,edit,undo,copy,open,openSource,history,tab,changeTab,phase,doc,study,round,done,log}=useChat()
  const last=history.at(-1),defer=last?.code===2
  const ask=editing||(!defer&&active==null)
  return <>
@@ -59,7 +59,7 @@ function Work(){
  <button onClick={copy}><Copy size={15}/>复制大纲</button></div>}
  {active===1&&<div className="segments compare" role="group" aria-label="对比大纲">{['修改前','修改后'].map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>changeTab(i)}>{t}</button>)}</div>}
  {active===1&&tab===0&&<small className="oldNote">正在对照最初的四页，当前版本没有改变。</small>}
- <Outline set={set} mode={mode} active={active} openSource={openSource} old={tab===0&&active===1}/>
+ <Outline set={set} mode={mode} active={active} openSource={openSource} old={tab===0&&active===1} onList={k=>log("view-list",k)}/>
  <div className="tools bottomTools"><button onClick={()=>open('sources')}><Files size={16}/>查看助手找到的 5 件作品</button></div>
  {study&&!editing&&tab===1&&(active!=null||defer)&&<footer className="advance"><button className="dark full" onClick={done}>{round===1?'开始下一份汇报':'进入调研问卷'}<ChevronRight size={17}/></button></footer>}
  {active===1&&tab===0&&<button className="ghost full" onClick={()=>changeTab(1)}>回到修改后的大纲</button>}
@@ -81,9 +81,15 @@ function plan(set,h){
  return [['替换','第 '+d.slot+' 页的《'+d.name+'》只有入围方案，换成了有展出记录的《'+d.alt+'》。'],['一起改','这页的设计建议也跟着改了。'],['保留','其他三页没动，原作品还在灵感集里。']]
 }
 function feedback(mode,set,h){return plan(set,h).map(([label,t])=>mode==='B'?label+'　'+t:t).join(mode==='B'?'\n':'')}
-function Feedback({mode,set,h}){
- const rows=plan(set,h)
- return mode==='A'?<p className="said prose">{rows.map(r=>r[1]).join('')}</p>:<dl className="said grouped">{rows.map(([key,t])=><div key={key}><dt>{key}</dt><dd>{t}</dd></div>)}</dl>
+function Feedback({mode,set,h,progress=1}){
+ const rows=plan(set,h),all=rows.map(r=>r[1]).join('')
+ let n=Math.ceil(all.length*progress)
+ function part(t){
+  if(progress===1)return t
+  const keep=Math.min(t.length,Math.max(n,0));n-=t.length
+  return <>{t.slice(0,keep)}<span style={{visibility:'hidden'}}>{t.slice(keep)}</span></>
+ }
+ return mode==='A'?<p className="said prose">{part(all)}</p>:<dl className="said grouped">{rows.map(([key,t])=><div key={key}><dt style={n>0?undefined:{visibility:'hidden'}}>{key}</dt><dd>{part(t)}</dd></div>)}</dl>
 }
 function Assistant(){
  const {latest,mode,set,history}=useChat(),id=useMessage(s=>s.id),idea=id==='ideas'
@@ -97,11 +103,25 @@ function Assistant(){
 }
 const msgComponents={UserMessage:Human,AssistantMessage:Assistant}
 const convert=m=>({id:m.id,role:m.role,content:[{type:'text',text:m.text}]})
+const latency={finding:3000,outlining:3900,changing:3200}
 function Loading({phase,paused,resume}){
- const [second,setSecond]=useState(false)
- useEffect(()=>{setSecond(false);const t=setTimeout(()=>setSecond(true),1550);return()=>clearTimeout(t)},[phase])
+ const {set,mode,history,view}=useChat()
+ const [clock,tick]=useState(0),elapsed=useRef(0),total=latency[phase]
+ const h=phase==='finding'?'ideas':phase==='outlining'?'initial':history.at(-1)
  const lines=phase==='finding'?['在找相关作品','在看作品介绍']:phase==='outlining'?['在整理四页大纲','在写每页的建议']:['在核对要求','在检查大纲']
- return <div role="status" className="waiting">{paused?<button className="textButton" onClick={resume}>继续生成</button>:<><i aria-hidden="true"/>{lines[+second]}</>}</div>
+ useEffect(()=>{
+  if(paused||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  const start=performance.now()-elapsed.current
+  const t=setInterval(()=>{elapsed.current=performance.now()-start;tick(elapsed.current)},42)
+  return()=>clearInterval(t)
+ },[paused])
+ const progress=Math.max(0,Math.min(1,1-(total-clock)/1150))
+ useLayoutEffect(()=>{
+  if(progress<=0)return
+  const sc=view.current,el=sc?.querySelector('.stream')
+  if(el&&sc.scrollHeight-sc.clientHeight-sc.scrollTop<=el.offsetHeight+50)sc.scrollTop=sc.scrollHeight
+ },[progress>0])
+ return <div className="waiting" role="status">{paused?<button className="textButton" onClick={resume}>继续生成</button>:progress>0&&h?<div className="stream" aria-label="正在生成"><div aria-hidden="true"><Feedback mode={mode} set={set} h={h} progress={progress}/></div></div>:<><i aria-hidden="true"/>{lines[Number(clock>=1100)]}</>}</div>
 }
 function Thread(){
  const c=useChat(),{phase,view,send,history,mode,set,m,busy,open}=c
@@ -134,7 +154,7 @@ function Thread(){
  const v={...c,latest}
  return <cx.Provider value={v}><AssistantRuntimeProvider runtime={runtime}><ThreadPrimitive.Root className="thread">
  <ThreadPrimitive.Viewport className="scroll" ref={view} autoScroll={false} scrollToBottomOnRunStart={false} scrollToBottomOnInitialize={false} scrollToBottomOnThreadSwitch={false}>
- {phase==='start'?<Starter/>:<div className="flow"><ThreadPrimitive.Messages components={msgComponents}/>{busy&&<Loading phase={phase} paused={c.paused} resume={c.resume}/>}</div>}
+ {phase==='start'?<Starter/>:<div className="flow"><ThreadPrimitive.Messages components={msgComponents}/>{busy&&<Loading key={phase+history.length} phase={phase} paused={c.paused} resume={c.resume}/>}</div>}
  </ThreadPrimitive.Viewport>
  <div className="dock">
  <MobileComposer actions={[]} keyboardOpen={c.keyboard} running={busy&&!c.paused&&!c.draft.trim()} value={c.draft} onValueChange={c.setDraft} onSend={()=>send(c.draft)} onStop={c.stop} onFocus={()=>c.focus(true)} onBlur={()=>c.focus(false)}/>
@@ -182,7 +202,7 @@ function ScreenHelp(){
 function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}){
  const m=materials[set],saved=useRef(study?null:sessions.current.get(set)).current
  const [phase,step]=useState(saved?.phase??'start'),[draft,setDraft]=useState(saved?.draft??m.initial),[history,update]=useState(saved?.history??[]),[editing,editFlag]=useState(saved?.editing??false),[tab,setTab]=useState(saved?.tab??1),[sheet,openSheet]=useState(null),[keyboard,focus]=useState(false),[paused,pause]=useState(saved?.paused??false),[toast,notice]=useToast(),[first,saveFirst]=useState(saved?.first??m.initial),[brief,saveBrief]=useState(saved?.brief??m.prompt)
- const parentSheet=useRef(null),view=useRef(null),events=useRef([]),start=useRef(0),begun=useRef(Date.now()),pending=useRef(saved?.pending??null),gesture=useRef(null),restoreScroll=useRef(saved?.scroll??null),lock=useRef(false)
+ const parentSheet=useRef(null),anchor=useRef(null),view=useRef(null),events=useRef([]),start=useRef(0),begun=useRef(Date.now()),pending=useRef(saved?.pending??null),gesture=useRef(null),restoreScroll=useRef(saved?.scroll??null),lock=useRef(false)
  const timer=useRef({phase:null,left:0})
  const log=(type,value)=>{if(study)events.current.push({ms:Date.now()-begun.current,type,value})}
  const open=s=>{if(s!==null&&document.activeElement?.tagName==='TEXTAREA')document.activeElement.blur();if(s==='gallery'||s==='task'||s==='sources')log('view',s);openSheet(s)}
@@ -195,8 +215,20 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}
  function switchTo(v,k){
   if(study)return
   if(k!==set)remember()
+  else if(v!==mode){
+   const pane=view.current
+   const edge=pane.getBoundingClientRect().top
+   const el=Array.from(pane.querySelectorAll('.myMsg,.said,.ideas,.brief,.clarify,.tools,.document,.para')).find(x=>x.getBoundingClientRect().bottom>edge)
+   if(el)anchor.current={el:el.closest('.answer')||el,y:(el.closest('.answer')||el).getBoundingClientRect().top}
+   if(el?.closest('.document')||el?.matches('.ideas,.brief,.clarify,.tools'))anchor.current={el,y:el.getBoundingClientRect().top}
+  }
   open(null);swap(v,k)
  }
+ useLayoutEffect(()=>{
+  const a=anchor.current
+  if(a?.el?.isConnected&&view.current)view.current.scrollTop+=a.el.getBoundingClientRect().top-a.y
+  anchor.current=null
+ },[mode])
  function swipe(e){
   const p=gesture.current,q=e.changedTouches[0];gesture.current=null
   if(!p||!q||sheet!=null||window.getSelection()?.toString())return
@@ -206,7 +238,7 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}
  useEffect(()=>{
   if(!busy||paused)return
   const t0=Date.now(),clock=timer.current
-  if(clock.phase!==phase){clock.phase=phase;clock.left=phase==='outlining'?3900:phase==='finding'?3000:3200}
+  if(clock.phase!==phase){clock.phase=phase;clock.left=latency[phase]}
   const t=setTimeout(()=>{
    clock.phase=null
    if(phase==='finding'){step('ideas');setDraft(s=>s||m.prompt);log('ideas');return}
@@ -241,7 +273,7 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}
   if(!text)return
   let code=classify(text)
   if(busy){
-   if(phase==='outlining'&&[0,1,2].includes(code)){pending.current={code,text};setDraft('');pause(false);toast('收到，整理时会一起考虑。');log('queued',code)}
+   if(['finding','outlining'].includes(phase)&&[0,1,2].includes(code)){pending.current={code,text};setDraft('');pause(false);toast('收到，整理时会一起考虑。');log('queued',code)}
    else toast('这条消息还在输入框里，等当前回复完成后可以再发。')
    return
   }
@@ -270,10 +302,10 @@ function Chat({mode,set,study,round,exit,swap,complete,sessions,restart,attempt}
   if(!study||busy||editing||lock.current||tab===0||(active==null&&last?.code!==2))return
   lock.current=true;log('advance',active)
   const t=Date.now(),ev=events.current,changes=ev.filter(e=>e.type==='choose'),snapshot=ev.slice()
-  complete({set,mode,round,restarts:attempt,events:snapshot,lastFeedback:last?feedback(mode,set,last):m.lead,chosen:active,correctCondition:active===1,firstChoice:changes[0]?.value.code??null,numberOfChanges:changes.filter(e=>e.value.changed).length,openEdit:ev.filter(e=>e.type==='edit').length,cancelEdit:ev.filter(e=>e.type==='cancel').length,deferrals:ev.filter(e=>e.type==='defer').length,undoCount:ev.filter(e=>e.type==='undo').length,sourceViews:ev.filter(e=>e.type==='open-source').length,initial:output(set,null).paras.map(p=>p.id),pages:doc.paras.map(p=>p.id),finalWorks:doc.ids,remaining:doc.ids.length,keptFromOriginal:doc.ids.filter(i=>i!==4).length,durationMs:t-start.current,totalTaskMs:t-begun.current,decisionMs:(ev.find(e=>e.type==='choose')?.ms??null)==null?null:Math.max(0,changes[0].ms-(ev.find(e=>e.type==='ready')?.ms??0))})
+  complete({set,mode,round,restarts:attempt,events:snapshot,lastFeedback:last?feedback(mode,set,last):m.lead,chosen:active,correctCondition:active===1,firstChoice:changes[0]?.value.code??null,numberOfChanges:changes.filter(e=>e.value.changed).length,openEdit:ev.filter(e=>e.type==='edit').length,cancelEdit:ev.filter(e=>e.type==='cancel').length,deferrals:ev.filter(e=>e.type==='defer').length,undoCount:ev.filter(e=>e.type==='undo').length,sourceViews:ev.filter(e=>e.type==='open-source').length,initial:output(set,null).paras.map(p=>p.id),pages:doc.paras.map(p=>p.id),finalWorks:doc.ids,remaining:doc.ids.length,keptFromOriginal:doc.ids.filter(i=>i!==4).length,durationMs:t-start.current,totalTaskMs:t-begun.current,decisionMs:!changes.length||ev.some(e=>e.type==='queued'&&e.ms<=(changes[0]?.ms??0))?null:Math.max(0,changes[0].ms-(ev.find(e=>e.type==='ready')?.ms??0))})
  }
  const name=typeof sheet==='number'?m.data[sheet][0]:({menu:study?'这次汇报':'对话',task:'汇报要求',sources:'助手找到的参考作品',gallery:'助手找到的灵感',restart:'新建对话？',exit:'退出这次体验？',save:'保存到设备',full:'全屏使用',prompt:'换个说法试试',help:'想补充什么？'})[sheet]
- const c={mode,set,m,first,brief,phase,draft,setDraft,history,editing,tab,open,keyboard,focus,view,active,doc,stop,send,openSource,changeTab,choose,edit,cancel,undo,copy,busy,paused,resume,study,round,done,restoreScroll}
+ const c={mode,set,m,first,brief,phase,draft,setDraft,history,editing,tab,open,keyboard,focus,view,active,doc,stop,send,openSource,changeTab,choose,edit,cancel,undo,copy,busy,paused,resume,study,round,done,restoreScroll,log}
  const found=!['start','finding'].includes(phase),showRule=['ready','changing'].includes(phase)
  return <cx.Provider value={c}>
  <div className={'chatCanvas'+(sheet==='menu'?' shifted':'')} onTouchStart={e=>{const a=e.touches[0];gesture.current=e.touches.length===1&&a.clientX>18&&a.clientX<100&&!e.target.closest('textarea,input,.rail,button')?a:null}} onTouchEnd={swipe} onTouchCancel={()=>{gesture.current=null}}>
