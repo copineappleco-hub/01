@@ -16,5 +16,12 @@
   "devDependencies": {
     "esbuild": "0.25.12",
     "playwright-core": "1.56.1"
+  },
+  "overrides": {
+    "@assistant-ui/core": "0.1.8",
+    "@assistant-ui/store": "0.2.4",
+    "@assistant-ui/tap": "0.5.4",
+    "assistant-stream": "0.3.7",
+    "assistant-cloud": "0.1.22"
   }
 }
