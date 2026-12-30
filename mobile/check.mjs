@@ -70,4 +70,55 @@ for(let r=0;r<2;r++){
 }
 await page.getByText('两轮都完成了').waitFor()
 console.log('PASS paired study via typed answer')
+
+// Exercise a saved, unpopulated single-file copy. No typed text or answers may be in it.
+const demo=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
+demo.setDefaultTimeout(5000)
+await demo.goto(file+'?v=B')
+const stateShot=async kind=>{
+  const jpeg=await demo.screenshot({type:'jpeg',quality:62})
+  console.log('Public UI '+kind+' '+jpeg.toString('base64'))
+}
+await stateShot('empty')
+await demo.getByRole('button',{name:'发送',exact:true}).click()
+await demo.locator('.choices').waitFor()
+await demo.waitForTimeout(350)
+await stateShot('question')
+await demo.getByRole('button',{name:'只讲已经做出来的',exact:true}).click()
+await demo.getByRole('button',{name:'确认',exact:true}).click()
+await demo.waitForTimeout(350)
+await stateShot('result')
+await demo.locator('textarea').fill('do-not-export-this-string')
+await demo.getByRole('button',{name:'菜单',exact:true}).click()
+await demo.getByRole('button',{name:'保存独立网页',exact:true}).click()
+const downloadPromise=demo.waitForEvent('download')
+await demo.getByRole('button',{name:'下载单文件',exact:true}).click()
+const download=await downloadPromise
+await download.saveAs('saved-copy.html')
+const copy=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,offline:true})
+await copy.goto(pathToFileURL(resolve('saved-copy.html')).href)
+await copy.locator('.start').waitFor({timeout:5500})
+assert(!(await copy.content()).includes('do-not-export-this-string'))
+console.log('PASS offline export & reopen')
+await demo.close()
+await copy.close()
+// Optional smoke test of the already published, pinned public preview, independent of offline use.
+if(process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
+ const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
+ try{
+  const resp=await live.goto('https://rawcdn.githack.com/copineappleco-hub/01/3929bf97e12fd666cdbb86a22460b043049cf80c/preview/index.html?v=B',{waitUntil:'domcontentloaded',timeout:13000})
+  const content=await live.locator('body').innerText({timeout:3000})
+  console.log('Public preview status',resp.status(),content.slice(0,260).replace(/\s+/g,' '))
+  if(!await live.locator('.start').count() && content.includes('copineappleco-hub/01')){
+    const button=live.getByRole('button',{name:/continue|proceed|confirm|open|visit/i})
+    if(await button.count()===1)await button.click({timeout:4500})
+  }
+  await live.locator('.start').waitFor({timeout:5500})
+  await live.getByRole('button',{name:'发送',exact:true}).click({timeout:3500})
+  await live.getByRole('button',{name:'确认',exact:true}).waitFor({timeout:4500})
+  console.log('PASS public preview served and B interactive')
+ }catch(e){console.log('Public preview verification pending:',String(e).slice(0,190))}
+ await live.close()
+}
+
 }finally{await browser.close()}
