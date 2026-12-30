@@ -65,10 +65,10 @@ function Work(){
 }
 function Human(){return <MessagePrimitive.Root className="myMsg"><MessagePrimitive.Parts/></MessagePrimitive.Root>}
 function Assistant(){
- const {latest,phase,history,mode,active,typing,skip,extra}=useChat(),id=useMessage(s=>s.id),idea=id==='ideas'
+ const {latest,typing,skip,fullText}=useChat(),id=useMessage(s=>s.id),idea=id==='ideas'
  const live=latest===id
  return <MessagePrimitive.Root className="answer" data-id={id}>
- <div className="said">{live&&typing?<button className="type" onClick={skip} aria-label="显示完整回复">{typing}</button>:<MessagePrimitive.Parts/>}</div>
+ <div className="said">{live&&typing?<button className="type" onClick={skip} aria-label="显示完整回复">{typing}<span aria-hidden="true" style={{visibility:"hidden"}}>{fullText.slice(typing.length)}</span></button>:<MessagePrimitive.Parts/>}</div>
  {idea&&<Ideas/>}
  {id==='initial'&&live&&<div className="brief"><Bookmark size={16}/><p>{rule}</p></div>}
  {id==='initial'&&!live&&<div className="muted">初稿里有一件入围方案。汇报里也可以用吗？</div>}
@@ -85,7 +85,7 @@ function feedback(mode,set,h){
  if(h.code===5)return '开场可以直接问大家：“'+m.title+'” 停一拍，让大家先猜一猜。'+m.lead+' 最后留十秒说说你最想尝试的做法。'
  if(h.active===0)return (h.prev===1?'已换回《'+d.name+'》，也恢复了原来的设计建议。':'好，入围方案也可以用。我保留了最初的四件作品。')+' 讲到方案时，我会用“设计师设想”来介绍它，避免把效果图当成展览现场。'
  if(h.prev===1)return '我又核对了一遍，目前四件都有展出记录。原来的作品还在灵感集里。'
- return (mode==='A'?'按你说的，只用有展出记录的作品。第 '+d.slot+' 页的《'+d.name+'》只有入围方案，我换成了《'+d.alt+'》，设计建议也跟着改了。':'我按展出记录核对了四件作品，具体改动标在对应页了。')+' 另外三页没动，原来的作品也留在灵感集里。'
+ return (mode==='A'?'按你说的，只用有展出记录的作品。第 '+d.slot+' 页的《'+d.name+'》只有入围方案，我换成了《'+d.alt+'》，设计建议也跟着改了。':'我核对了展出记录。有一页的作品和建议需要一起换，我把原因标在那一页了。')+' 另外三页没动，原来的作品也留在灵感集里。'
 }
 function Thread(){
  const c=useChat(),{phase,view,send,history,mode,set,m,busy,open}=c
@@ -105,7 +105,7 @@ function Thread(){
   return ms
  },[phase,history,mode,set,c.first,c.brief])
  const runtime=useExternalStoreRuntime({messages,convertMessage:convert,isRunning:false,onNew:async m=>send(m.content?.[0]?.text||''),onCancel:async()=>c.stop()})
- const [jump,show]=useState(false),last=messages.at(-1),latest=last?.id,[n,write]=useState(0)
+ const last=messages.at(-1),latest=last?.id,[n,write]=useState(0)
  const typing=!busy&&last?.role==='assistant'&&n>=0&&n<last.text.length?last.text.slice(0,Math.max(1,n)):''
  useLayoutEffect(()=>{
   if(busy||phase==='start')return
@@ -115,24 +115,21 @@ function Thread(){
   let i=2,t=setInterval(()=>{i+=3;write(x=>x===-1?-1:i);if(i>=max)clearInterval(t)},32)
   return ()=>clearInterval(t)
  },[latest])
- const check=()=>{const sc=view.current;if(sc)show(sc.scrollHeight-sc.clientHeight-sc.scrollTop>220)}
- useEffect(()=>{const sc=view.current;if(!sc)return;sc.addEventListener('scroll',check,{passive:true});const ro=new ResizeObserver(check);ro.observe(sc);if(sc.firstElementChild)ro.observe(sc.firstElementChild);check();return()=>{ro.disconnect();sc.removeEventListener('scroll',check)}},[phase==='start'])
  useEffect(()=>{
   const sc=view.current;if(!sc||phase==='start')return
   const id=setTimeout(()=>{
    const el=c.editing?sc.querySelector('.clarify'):busy?sc.querySelector('.waiting'):sc.querySelector('[data-id="'+latest+'"]')
    if(el)sc.scrollTop=Math.max(0,sc.scrollTop+el.getBoundingClientRect().top-sc.getBoundingClientRect().top-(c.editing?12:busy?110:latest==='initial'?14:76))
-   check()
   },40)
   return ()=>clearTimeout(id)
  },[latest,c.editing,mode])
- const v={...c,latest,typing,skip:()=>write(-1)}
+ const v={...c,latest,typing,fullText:last?.text,skip:()=>write(-1)}
  return <cx.Provider value={v}><AssistantRuntimeProvider runtime={runtime}><ThreadPrimitive.Root className="thread">
  <ThreadPrimitive.Viewport className="scroll" ref={view} autoScroll={false} scrollToBottomOnRunStart={false} scrollToBottomOnInitialize={false} scrollToBottomOnThreadSwitch={false}>
  {phase==='start'?<Starter/>:<div className="flow"><ThreadPrimitive.Messages components={msgComponents}/>{busy&&<div role="status" className="waiting">{c.paused?<button className="textButton" onClick={c.resume}>继续生成</button>:<>{phase==='finding'?'在看作品资料':phase==='outlining'?'在整理四页大纲':'在核对作品和建议'}<span>…</span></>}</div>}</div>}
  </ThreadPrimitive.Viewport>
  <div className="dock">
- {phase==='ready'&&!c.keyboard&&<div className="dockNote anchorNav"><button onClick={()=>{const el=view.current.querySelector('.clarify,.tools');if(el)view.current.scrollTop+=el.getBoundingClientRect().top-view.current.getBoundingClientRect().top-68}}>查看要求</button><span>·</span><button onClick={()=>open('gallery')}>灵感集</button><span>·</span><button onClick={()=>{view.current.querySelector('.document')?.scrollIntoView({block:'start'})}}>四页大纲</button></div>}
+ {phase==='ready'&&!c.keyboard&&<div className="dockNote anchorNav"><button onClick={()=>open('task')}>查看要求</button><span>·</span><button onClick={()=>open('gallery')}>灵感集</button><span>·</span><button onClick={()=>{view.current.querySelector('.document')?.scrollIntoView({block:'start'})}}>四页大纲</button></div>}
  {phase==='ideas'&&<div className="dockNote">下一步 · 把选好的四件作品整理成大纲</div>}
  {phase==='outlining'&&<div className="dockNote">整理时也可以补充要求</div>}
  <MobileComposer actions={[]} keyboardOpen={c.keyboard} running={busy&&!c.paused&&!c.draft.trim()} value={c.draft} onValueChange={c.setDraft} onAttach={()=>open('sources')} onSend={()=>send(c.draft)} onStop={c.stop} onFocus={()=>c.focus(true)} onBlur={()=>c.focus(false)}/>
@@ -267,7 +264,7 @@ function Chat({mode,set,study,round,exit,swap,complete}){
  </>}
  {sheet==='join'&&<><p>将从头开始两次任务，清空当前演示。两轮都做完后，可以进入调研问卷。</p><button className="dark full" onClick={()=>exit(true)}>开始双轮体验</button></>}
  {sheet==='full'&&<ScreenHelp/>}
- {sheet==='task'&&<><p>{m.about}</p><p className="detail">{rule}</p><p className="fine">先发消息找灵感，再发下一条消息做大纲。确认好后点右上角「完成」。</p></>}
+ {sheet==='task'&&<><p>{m.about}</p>{['ready','changing','outlining'].includes(phase)&&<p className="detail">{rule}</p>}<p className="fine">先发消息找灵感，再发下一条消息做大纲。确认好后点右上角「完成」。</p></>}
  {sheet==='gallery'&&<Gallery set={set} open={openSource}/>}
  {sheet==='sources'&&<Sources defaultOpen><SourcesTrigger count={5}>初选 4 件 · 备选 1 件<ChevronDown className="rotate" size={16}/></SourcesTrigger><SourcesContent>{m.data.map(([t,f],i)=><Source key={i} onClick={()=>openSource(i)}><Thumb set={set} id={i}/><span>{t}{i===4?' · 备选':''}<small>{f}</small></span><ChevronRight size={16}/></Source>)}</SourcesContent></Sources>}
  {typeof sheet==='number'&&<><small>{m.data[sheet][1]}</small><p className="detail">{m.data[sheet][2]}</p><button className="ghost" onClick={()=>open('sources')}>查看全部资料</button>{parentSheet.current==='gallery'&&<button className="textButton full" onClick={()=>open('gallery')}>回到灵感集</button>}</>}
@@ -291,7 +288,7 @@ function App(){
  const swap=(v,m)=>{setMode(v);pickSet(m);url('v='+v+'&set='+m)}
  const exit=join=>{bank([]);number('');note([]);start(false);reset(k=>k+1);setProgress(emptyForm());open(null);go(join?'consent':'demo');url(join?'study=1':'v='+mode+'&set='+set)}
  const complete=r=>{bank([...records,r]);go(round===1?'between':'gate')}
- const json=JSON.stringify({version:'exhibit-pilot-2',kind:'pilot',participant:num,sequence,records,notes,questionnaire:stage==='export'?'finished':'not started',itemLabels:survey,works:Object.fromEntries(['X','Y'].map(key=>[key,materials[key].data.map(r=>r[0])]))},null,2)
+ const json=JSON.stringify({version:'exhibit-pilot-3',kind:'pilot',participant:num,sequence,records,notes,questionnaire:stage==='export'?'finished':'not started',itemLabels:survey,works:Object.fromEntries(['X','Y'].map(key=>[key,materials[key].data.map(r=>r[0])]))},null,2)
  const clear=<button className="textButton" onClick={()=>open('clear')}>退出并清空</button>
  useEffect(()=>{if(!study&&stage!=='demo')document.querySelector('.stage')?.scrollTo(0,0)},[stage])
  if(study||stage==='demo'){

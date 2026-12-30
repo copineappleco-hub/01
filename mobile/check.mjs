@@ -94,6 +94,7 @@ const stateShot=async kind=>{
   console.log('Public UI '+kind+' '+jpeg.toString('base64'))
 }
 await demo.waitForTimeout(300);await stateShot('empty')
+assert(await demo.locator('.typing').evaluate(el=>el.scrollHeight<=el.clientHeight+1))
 await demo.getByRole('button',{name:'发送',exact:true}).click()
 await demo.locator('.ideas').waitFor()
 await demo.waitForTimeout(1100);await stateShot('ideas')
@@ -142,6 +143,12 @@ for(let i=0;i<6;i++){
  if(i===0){await click('回看这轮');await click('最后的大纲');await click('关闭')}
  if(i===3){await click('暂离');await click('继续调研问卷');await click('跳过此题');continue}
  console.log('Verify question',i,(await page.locator('h2').first().innerText()).slice(0,38))
+ if(i===2||i===5){
+  for(const optionIndex of (i===2?[1,2,3,4]:[0,1,2,3]))await page.locator('.answers button').nth(optionIndex).click()
+  assert.equal(await page.locator('.answers [aria-pressed="true"]').count(),4)
+  await click('下一题')
+  continue
+ }
  const option=page.locator('.answers button').nth([1,2,3,2,1,3][i])
  await option.click()
  console.log('Picked',i,await option.getAttribute('aria-pressed'),await page.locator('.answers [aria-pressed="true"]').allTextContents())
@@ -158,7 +165,7 @@ await click('保存本次记录')
 const data=JSON.parse(readFileSync(await (await saved).path(),'utf8'))
 assert.equal(data.records.length,2)
 assert.equal(data.records[0].score.total,2)
-assert.equal(data.records[0].recognition.point,1)
+assert.equal(data.records[0].recognition.point,1);assert.equal(data.records[1].recognition.point,1)
 assert.equal(data.records[0].usefulness,null)
 assert.equal(data.records[1].score.total,null)
 assert.equal(data.records[1].ease,4)
@@ -166,10 +173,10 @@ assert(data.records.every(r=>r.chosen===1&&r.keptFromOriginal===3&&r.remaining==
 console.log('PASS paired pilot, early input, deferred survey, review, resume, skipped answers, JSON export')
 await page.close()
 // Optional smoke test of the already published, pinned public preview, independent of offline use.
-if(false&&process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
+if(process.env.GITHUB_REPOSITORY==='copineappleco-hub/01'){
  const live=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true})
  try{
-  const resp=await live.goto('https://rawcdn.githack.com/copineappleco-hub/01/'+process.env.GITHUB_SHA+'/preview/index.html?v=B',{waitUntil:'domcontentloaded',timeout:13000})
+  const resp=await live.goto('https://rawcdn.githack.com/copineappleco-hub/01/d72578e0e657e47f1abe1237e6320b8a32dee8cd/preview/index.html?v=B',{waitUntil:'domcontentloaded',timeout:13000})
   const content=await live.locator('body').innerText({timeout:3000})
   console.log('Public preview status',resp.status(),content.slice(0,260).replace(/\s+/g,' '))
   if(!await live.locator('.start').count() && content.includes('One more step') && new URL(live.url()).hostname==='rawcdn.githack.com'){
