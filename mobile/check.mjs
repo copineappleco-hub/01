@@ -235,6 +235,8 @@ const screenshots=(async()=>{
 // Exercise a saved, unpopulated single-file copy. No typed text or answers may be in it.
 const demo=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
 demo.setDefaultTimeout(9000)
+demo.on('console',msg=>{if(msg.type()==='error')console.error('Demo Error',msg.text().slice(0,240))})
+demo.on('pageerror',msg=>console.error('Page Error',msg))
 await demo.goto(file+'?try=1')
 // The Linux browser image may lack Chinese fonts. Test fixture only, never bundled or served.
 try{
@@ -354,11 +356,12 @@ const swappedRun=(async()=>{
  await p.close()
  console.log('PASS reversed first topic, restart lock, next topic, correct preview export')
 })()
+const pilotTest=(async()=>{
 const page=await browser.newPage({viewport:{width:402,height:874},isMobile:true,hasTouch:true,offline:true})
 page.setDefaultTimeout(12000)
 page.on('pageerror',e=>console.error('pageError',e.message))
 await page.goto(file+'?study=1')
-const click=async name=>await page.getByRole('button',{name,exact:true}).first().click()
+const click=async name=>{console.log('Pilot step',name);return page.getByRole('button',{name,exact:true}).first().click()}
 await page.locator('input').fill('1')
 await click('同意并选择任务')
 await page.locator('.duo').waitFor()
@@ -447,6 +450,9 @@ assert(data.surveyMs>0)
 assert.equal(data.records[0].firstPreview.match,null)
 console.log('PASS paired pilot, early input, deferred survey, review, resume, skipped answers, JSON export')
 await page.close()
-await Promise.all([webCheck,widths,swappedRun,screenshots])
+})()
+const results=await Promise.allSettled([webCheck,widths,swappedRun,screenshots,pilotTest])
+for(const t of results)if(t.status==='rejected')console.error('Error in test',t.reason)
+assert(results.every(t=>t.status==='fulfilled'))
 
 }finally{await browser.close()}
