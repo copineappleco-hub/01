@@ -232,8 +232,8 @@ function closeLayer(){if(!openLayer)return;let fromDraft=openLayer==='deck'&&cur
 function welcome(){
  clearTimeout(timer);closeLayer();session=r=null;
  let last=db.all.find(s=>s.key===db.active&&s.kind===(preview?'demo':query.get('pilot')==='1'?'pilot':'trial')&&!s.ended);
- root.innerHTML=`<div class="scroll full"><section class="welcome"><div class="hero">${icon('message-square')}</div><div><h1>${preview?'先试一遍流程':'和 AI 一起改两份汇报'}</h1><p style="margin-top:14px">共两轮，每轮用一种方式回应你的要求。先找参考，做四页汇报，再请 AI 改稿。</p></div>
- <p class="muted">点箭头发送预设消息。对话和资料已备好，按需打开文件，反馈可跳过。</p>
+ root.innerHTML=`<div class="scroll full"><section class="welcome"><div class="hero">${icon('message-square')}</div><div><h1>${preview?'先试一遍流程':'和 AI 一起改两份汇报'}</h1><p style="margin-top:14px">共两轮。每轮先找参考，做四页汇报，再请 AI 改稿。留意 AI 怎么回应你的要求。</p></div>
+ <p class="muted">点箭头发送预设消息。对话和参考资料已备好。文件按需打开，反馈可跳过。</p>
  <label><span class="small">有体验编号就填，没有可以留空</span><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="体验编号（选填）" autocomplete="off"></label>
  <div style="display:grid;gap:10px">${last?pill('resume:'+last.key,'继续上次的体验',true):''}${pill('start',last?'重新开始':'开始第一轮',!last)}
  ${db.all.length?btn('history','查看本机历史','center muted'):''}</div>
@@ -839,7 +839,7 @@ function mapSvg(idx){
  box(22,15,1435,94,light,light,5);for(let j=1;j<6;j++)rule(22,ys[j],1457,ys[j]);
  ['顺序组','第一轮','第二轮'].forEach((s,i)=>txt(s,(positions[i]+positions[i+1])/2,74,35,1));
  paths.forEach((pair,i)=>{let y=ys[i+1]+70;txt(String(i+1),189,y,34,1);pair.forEach(([k,m],j)=>txt((k?'图书馆还书':'街头互动艺术')+'  ·  '+m,(positions[j+1]+positions[j+2])/2,y,34))});
- note('A 以连贯段落回应，B 在一张卡片里分组呈现。每人只经历其中一行的两轮任务。',30,648);
+ note('A 用连贯文字，B 突出要点，多项要求分组显示。每人体验其中一行的两轮任务。',30,648);
  note('按预先分配的编号轮换顺序。编号留空时随机分配，需核对四组的实际人数。',30,709)
  }
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif"><defs><marker id="arr${idx}" markerWidth="7" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0 0L5 3L0 6" stroke="#515859" stroke-width="1.2" fill="none"/></marker></defs>${list.join('')}</svg>`
@@ -852,7 +852,7 @@ function guide(){
  root.innerHTML=`<section class="audit scroll guide"><h1>两轮对话怎样完成</h1><p class="introG">一轮任务从找参考到改完一份四页 PPT。每人做两轮，依次体验两种回复形式。手机上可横向滑动看全图，保存图片后可插入文档。</p><div class="next"><a class="pill dark" href="?demo=1&amp;group=1">体验两轮对话</a><a class="pill" href="?compare=1">看两种回复和 PPT</a>${pill('print','打印说明')}</div>
  ${gallery(2,'同一轮从找参考到改稿都用同一种反馈形式，重点比较初稿安排和集中修改时的回复。')}
  <h2>每轮的操作和分支</h2>${grid([
- ['进入','可填编号，也能留空。首次体验只显示轮次，不用选题材或版本。未完成可从本机历史继续。','记录匿名编号、轮次、题材、版本和顺序。演示、预测试、正式体验分开。'],
+ ['进入','可填编号，也能留空。顶部显示轮次和方式 A 或 B，演示时另标反馈形式。题材和版本自动安排。未完成可从本机历史继续。','记录匿名编号、轮次、题材、版本和顺序。演示、预测试、正式体验分开。'],
  ['查找资料','按空格填入预设消息，也可直接发送。消息附有一张个人草图。AI 给出两个侧重点，可点选，或在「我有其他想法」中填入示例再发送。也可选「稍后再说」或不答。','整理资料不等回答。记录预设选项、是否在资料出现后回答。示例是预先写好的，不能当作用户自发想法。'],
  ['查看参考','点开一项可查出处、复制网址。三个真实案例与一张设想草图区分展示。','记录查看、外链点击和复制等操作。资料预先整理，演示期间不向模型实时提问。'],
  ['看初稿','发送制作四页 PPT 的要求，先看 AI 如何安排，再收到摘要和文件。不打开文件也可继续。','初稿的讲述角度随追问回答变化。本轮从开场、回应追问到初稿、改稿及可选精简都沿用同一种反馈形式。'],
@@ -872,27 +872,27 @@ function guide(){
  ['保存与导出','可在「…」或结束时下载本次 JSON，自愿转交研究者。','超过 30 天的旧记录在下次打开时清理。未交回的手机记录无法从原型网站读取。']
  ])}
  ${gallery(4,'四组是为平衡先后顺序、题材和反馈形式安排的分组，不代表已有四组参与者数据。')}
- <h2>同一段修改意见，两种回应</h2>${gallery(0,'公共艺术任务。以下为按原型文案绘制的示意图。')}${gallery(1,'还书服务任务。两个任务的操作结构相同。')}
+ <h2>同一段修改意见，两种回应</h2>${gallery(5,'可选的第三页精简。两版使用相同的句子，B 只突出改动范围，不增加确认步骤。')}${gallery(0,'公共艺术任务。以下为按原型文案绘制的示意图。')}${gallery(1,'还书服务任务。两个任务的操作结构相同。')}
  </section>`
 }
 
-function figure(k){if(k>=2)return mapSvg(k-2);
- let o=[],W=1280,H=895,ink='#222729',secondary='#50585d',line='#dcdfe1';
+function figure(k){if(k>=2&&k<5)return mapSvg(k-2);
+ let o=[],W=1280,H=k===5?486:895,ink='#222729',secondary='#50585d',line='#dcdfe1';
  let rect=(x,y,w,h,fill='#fff',stroke=line,r=20)=>o.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`);
  let tx=(s,x,y,f=24,weight=400,fill=ink,align='start')=>o.push(`<text x="${x}" y="${y}" font-size="${f}" font-weight="${weight}" fill="${fill}" text-anchor="${align}">${esc(s)}</text>`);
  let para=(s,x,y,w,f=24,h=37)=>boxText(s,w,f).forEach((a,i)=>tx(a,x,y+h*i,f));
  let arrow=d=>o.push(`<path d="${d}" fill="none" stroke="#72797e" stroke-width="2.4" marker-end="url(#arr)"/>`);
  rect(0,0,W,H,'white','white',0);
- if(k===2){
- tx('一次体验中的两轮对照',58,72,38,600);tx('两轮更换题材和反馈形式，四种顺序分配给不同参与者。',60,122,25,400,secondary);
- let stage=(x,y,w,head,detail,focus=false)=>{rect(x,y,w,95,focus?'#edf0f0':'#fff',focus?'#818789':line);tx(head,x+w/2,y+40,26,600,ink,'middle');tx(detail,x+w/2,y+73,21,400,secondary,'middle')};
- stage(56,176,324,'查资料并回答追问','三个真实案例和一张草图');stage(476,176,324,'查看四页初稿','每轮都能预览文件');stage(896,176,324,'发出修改意见','取舍、替换与保留');arrow('M380 223 H462');arrow('M800 223 H882');
- tx('每轮只呈现其中一种',58,366,26,600);tx('内容、顺序、等待时间相同',58,405,21,400,secondary);
- stage(475,325,338,'A　对话式反馈','在对话里连贯地说清改法',true);stage(883,325,338,'B　结构化反馈','原句按修改位置分组呈现',true);
- arrow('M1056 271 V297 H644 V317');arrow('M1056 271 V317');
- arrow('M644 420 V450 H220 V479');arrow('M1056 420 V450 H220 V479');
- stage(56,490,324,'回答一道核对题','能回看、可跳过，改稿暂不可见');stage(476,490,324,'打开修改稿','同一题材共用一份改稿');stage(896,490,324,'填写本轮反馈','三个评分项和一条选填意见');arrow('M380 537 H462');arrow('M800 537 H882');
- rect(56,643,1164,150,'#f7f8f8','#f7f8f8');tx('第一轮结束后，下一轮自动更换反馈形式和题材。',87,697,28,600);tx('两轮都完成后再询问偏好。问卷后自选的第三页精简不计入主要比较。',87,748,24,400,secondary)
+
+ if(k===5){
+ tx('改一个细节时，AI 怎么回应',54,62,35,600);
+ rect(52,98,1176,112,'#f5f5f5','#f5f5f5',24);
+ para(tasks[0].trim,80,144,1108,25,36);
+ tx('A　对话式反馈',54,286,29,600);tx('B　结构化反馈',661,286,29,600);
+ const lead='只改第三页。',body='两张图都留着，图下各写一句，其他三页不动。';
+ para(lead+body,54,353,533,26,42);
+ rect(661,323,4,119,'#545454','#545454',2);
+ tx(lead,692,353,26,600);para(body,692,396,531,26,40);
  }else{
  tx(tasks[k].short+'  ·  同一段修改意见的两种回应',54,65,35,600);
  rect(52,100,1176,182,'#f4f5f6','#f4f5f6',26);para(tasks[k].edit,80,143,1117,23,36);
@@ -902,7 +902,7 @@ function figure(k){if(k>=2)return mapSvg(k-2);
  }
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif"><defs><marker id="arr" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="none" stroke="#72797e" stroke-width="1.2"/></marker></defs>${o.join('')}</svg>`
 }
-function figName(k){return k>=2?['两轮任务与单轮流程','参与者操作与本机记录','题材与反馈形式的四种顺序'][k-2]:tasks[k].short+'反馈形式对比'}
+function figName(k){return k>=2?['两轮任务与单轮流程','参与者操作与本机记录','题材与反馈形式的四种顺序','简短修改要求的两种回应'][k-2]:tasks[k].short+'反馈形式对比'}
 async function getFigure(k){
  let svg=figure(k),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'})),img=new Image(),name=figName(k);
  try{img.src=url;await img.decode();let c=document.createElement('canvas');c.width=img.width*2;c.height=img.height*2;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>{if(b)download(b,name+'.png');else toast('请使用矢量图下载')},'image/png')}catch{download(new Blob([svg],{type:'image/svg+xml'}),name+'.svg')}finally{URL.revokeObjectURL(url)}
@@ -918,7 +918,7 @@ function drawAudit(){
  <p class="small">这里以未指定侧重点为例。选不同的讲法，开场、案例说明和初稿第三页会跟着调整。</p>
  ${file(k,0)}<h3 style="margin-top:24px">回应修改意见</h3>${user(t.edit)}
  <div class="pair">${['A','B'].map(m=>`<div class="sample"><small>${m==='A'?'A　对话式反馈':'B　结构化反馈'}</small>${plan(k,m)}</div>`).join('')}</div>
- ${fig(k)}<p class="small">两种回复共用下方的修改稿。第三页可以在本轮反馈后再精简一次。</p><div class="pair">${file(k,1)}${file(k,2)}</div><h3 style="margin-top:18px">再改一个小细节</h3>${user(t.trim)}${pairAck(k,'trim')}</div>`).join('')}
+ ${fig(k)}<p class="small">同一任务的两种回复共用修改稿。第三页可以在本轮反馈后再精简一次。</p><div class="pair">${file(k,1)}${file(k,2)}</div><h3 style="margin-top:18px">再改一个小细节</h3>${user(t.trim)}${pairAck(k,'trim')}</div>`).join('')}
  <div class="section"><h2>两轮怎么安排</h2><div class="flowart">${figure(2)}</div>${fig(2)}<small>上图和对照图是研究流程与界面示意，不含受试数据。</small>
  <div class="card choice">${paths.map((path,i)=>`<a class="option" href="?demo=1&amp;group=${i+1}">${i+1}　${path.map(([k,m])=>(k?'还书':'艺术')+' '+m).join(' → ')}${icon('chevron-right')}</a>`).join('')}</div></div></section>`
 }
